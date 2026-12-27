@@ -17,7 +17,7 @@ const OrderPage = () => {
     >
       <div className="flex flex-col gap-6">
         {items.length === 0 ? (
-          <div className="text-muted-foreground rounded-lg border p-8 text-center">
+          <div className="rounded-lg border p-8 text-center text-muted-foreground">
             No items in order. Please add items from the menu.
           </div>
         ) : (
@@ -29,5 +29,3 @@ const OrderPage = () => {
 };
 
 export default OrderPage;
-
-

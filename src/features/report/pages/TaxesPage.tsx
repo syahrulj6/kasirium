@@ -88,19 +88,27 @@ const TaxesPage = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Transaksi</p>
+              <p className="text-sm text-muted-foreground">Total Transaksi</p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : (data?.totalOrders ?? 0).toLocaleString("id-ID")}
+                {isLoading
+                  ? "-"
+                  : (data?.totalOrders ?? 0).toLocaleString("id-ID")}
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Transaksi Kena Pajak</p>
+              <p className="text-sm text-muted-foreground">
+                Transaksi Kena Pajak
+              </p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : (data?.taxedOrders ?? 0).toLocaleString("id-ID")}
+                {isLoading
+                  ? "-"
+                  : (data?.taxedOrders ?? 0).toLocaleString("id-ID")}
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Pajak Terkumpul</p>
+              <p className="text-sm text-muted-foreground">
+                Total Pajak Terkumpul
+              </p>
               <p className="text-2xl font-bold">
                 {isLoading
                   ? "-"
@@ -108,15 +116,21 @@ const TaxesPage = () => {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Tarif Efektif Rata-rata</p>
+              <p className="text-sm text-muted-foreground">
+                Tarif Efektif Rata-rata
+              </p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : `${(data?.overallEffectiveRate ?? 0).toFixed(2)}%`}
+                {isLoading
+                  ? "-"
+                  : `${(data?.overallEffectiveRate ?? 0).toFixed(2)}%`}
               </p>
             </Card>
           </div>
 
           <Card className="p-4">
-            <h3 className="mb-4 text-lg font-semibold">Rincian Pajak per Metode</h3>
+            <h3 className="mb-4 text-lg font-semibold">
+              Rincian Pajak per Metode
+            </h3>
             {isLoading ? (
               <div className="space-y-2">
                 <Skeleton className="h-10 w-full" />
@@ -124,7 +138,7 @@ const TaxesPage = () => {
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : !data?.summary.length ? (
-              <div className="text-muted-foreground rounded-lg border p-8 text-center">
+              <div className="rounded-lg border p-8 text-center text-muted-foreground">
                 Belum ada data pajak pada periode ini.
               </div>
             ) : (
@@ -175,6 +189,3 @@ const TaxesPage = () => {
 };
 
 export default TaxesPage;
-
-
-

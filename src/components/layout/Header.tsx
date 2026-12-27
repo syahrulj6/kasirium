@@ -39,7 +39,7 @@ export const Header = () => {
   return (
     <>
       <header
-        className={`bg-background/95 supports-[backdrop-filter]:bg-background/60 fixed top-0 z-50 flex h-16 w-full items-center justify-between px-4 backdrop-blur transition-transform duration-300 md:h-24 md:px-8 ${
+        className={`fixed top-0 z-50 flex h-16 w-full items-center justify-between bg-background/95 px-4 backdrop-blur transition-transform duration-300 supports-[backdrop-filter]:bg-background/60 md:h-24 md:px-8 ${
           isVisible ? "translate-y-0" : "-translate-y-full"
         }`}
       >
@@ -66,11 +66,11 @@ export const Header = () => {
               <li key={link.name}>
                 <Link
                   href={link.url}
-                  className="group text-foreground hover:text-primary relative px-1 py-2 text-sm font-medium transition-colors"
+                  className="group relative px-1 py-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
                 >
                   {link.name}
-                  <span className="bg-primary absolute bottom-0 left-0 h-0.5 w-0 transition-all duration-300 group-hover:w-full"></span>
-                  <span className="bg-primary absolute bottom-0 left-0 h-0.5 w-0 transition-all duration-200 active:w-full"></span>
+                  <span className="absolute bottom-0 left-0 h-0.5 w-0 bg-primary transition-all duration-300 group-hover:w-full"></span>
+                  <span className="absolute bottom-0 left-0 h-0.5 w-0 bg-primary transition-all duration-200 active:w-full"></span>
                 </Link>
               </li>
             ))}
@@ -100,17 +100,17 @@ export const Header = () => {
           >
             <div className="space-y-1.5">
               <span
-                className={`bg-foreground block h-0.5 w-6 transition-all ${
+                className={`block h-0.5 w-6 bg-foreground transition-all ${
                   mobileMenuOpen ? "translate-y-2 rotate-45" : ""
                 }`}
               ></span>
               <span
-                className={`bg-foreground block h-0.5 w-6 transition-all ${
+                className={`block h-0.5 w-6 bg-foreground transition-all ${
                   mobileMenuOpen ? "opacity-0" : "opacity-100"
                 }`}
               ></span>
               <span
-                className={`bg-foreground block h-0.5 w-6 transition-all ${
+                className={`block h-0.5 w-6 bg-foreground transition-all ${
                   mobileMenuOpen ? "-translate-y-2 -rotate-45" : ""
                 }`}
               ></span>
@@ -121,7 +121,7 @@ export const Header = () => {
 
       {/* Mobile Menu */}
       <div
-        className={`bg-background fixed right-0 left-0 z-40 w-full shadow-lg transition-all duration-300 md:hidden ${
+        className={`fixed right-0 left-0 z-40 w-full bg-background shadow-lg transition-all duration-300 md:hidden ${
           mobileMenuOpen
             ? "translate-y-16 opacity-100"
             : "-translate-y-full opacity-0"
@@ -132,7 +132,7 @@ export const Header = () => {
             <Link
               key={link.name}
               href={link.url}
-              className="border-border text-foreground hover:text-primary border-b py-3"
+              className="border-b border-border py-3 text-foreground hover:text-primary"
               onClick={() => setMobileMenuOpen(false)}
             >
               {link.name}
@@ -156,4 +156,3 @@ export const Header = () => {
     </>
   );
 };
-

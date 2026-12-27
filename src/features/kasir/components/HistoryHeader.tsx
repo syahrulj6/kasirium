@@ -14,7 +14,8 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 
-export type HistoryPeriod = "today" | "7-days" | "1-month" | "1-year" | "all-time";
+export type HistoryPeriod =
+  "today" | "7-days" | "1-month" | "1-year" | "all-time";
 
 interface HistoryHeaderProps {
   formattedDate: ReactNode;
@@ -48,7 +49,7 @@ export const HistoryHeader = ({
           onChange={(e) => onSearchChange(e.target.value)}
         />
         <Label htmlFor={searchId}>
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </Label>
       </div>
 
@@ -71,7 +72,7 @@ export const HistoryHeader = ({
 
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="text-muted-foreground text-sm">
+            <Button variant="outline" className="text-sm text-muted-foreground">
               <CalendarIcon /> {formattedDate ?? "Filter hari"} <ChevronDown />
             </Button>
           </PopoverTrigger>
@@ -80,7 +81,7 @@ export const HistoryHeader = ({
               mode="single"
               selected={date}
               onSelect={onDateChange}
-              className="bg-card z-10 rounded-lg"
+              className="z-10 rounded-lg bg-card"
             />
             <Button className="w-full" onClick={() => onDateChange(undefined)}>
               Reset

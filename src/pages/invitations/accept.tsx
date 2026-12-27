@@ -6,51 +6,67 @@ import { PageContainer } from "~/components/layout/PageContainer";
 import { Card, CardHeader, CardTitle, CardContent } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 
+type AcceptStatus = "idle" | "loading" | "success" | "error";
+
 export default function AcceptInvitationPage() {
   const router = useRouter();
   const token = Array.isArray(router.query.token)
     ? router.query.token[0]
     : router.query.token;
-  const { session } = useSession();
+  const { session, loading: sessionLoading } = useSession();
   const acceptInvitation = api.staff.acceptInvitation.useMutation();
-  const [status, setStatus] = React.useState<
-    "idle" | "loading" | "success" | "error"
-  >("idle");
-  const [error, setError] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<{
+    token: string;
+    status: AcceptStatus;
+    error: string | null;
+  } | null>(null);
   const attemptedTokenRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (!router.isReady) return;
-    if (!token) {
-      setStatus("error");
-      setError("Token undangan tidak ditemukan.");
-      return;
-    }
-
-    if (!session) {
-      setStatus("idle");
-      setError("Anda harus masuk terlebih dahulu untuk menerima undangan.");
-      return;
-    }
-
+    if (!router.isReady || !token || sessionLoading) return;
+    if (!session) return;
     if (attemptedTokenRef.current === token) return;
     attemptedTokenRef.current = token;
 
     void (async () => {
-      setStatus("loading");
-      setError(null);
+      setResult({ token, status: "loading", error: null });
       try {
         await acceptInvitation.mutateAsync({ token });
-        setStatus("success");
+        setResult({ token, status: "success", error: null });
         setTimeout(() => {
           void router.push("/");
         }, 1200);
       } catch (err: any) {
-        setStatus("error");
-        setError(err?.message ?? "Gagal menerima undangan");
+        setResult({
+          token,
+          status: "error",
+          error: err?.message ?? "Gagal menerima undangan",
+        });
       }
     })();
-  }, [acceptInvitation, router, router.isReady, session, token]);
+  }, [
+    acceptInvitation,
+    router,
+    router.isReady,
+    session,
+    sessionLoading,
+    token,
+  ]);
+
+  const status: AcceptStatus = !token
+    ? "error"
+    : !session
+      ? "idle"
+      : result?.token === token
+        ? result.status
+        : "loading";
+  const error = !token
+    ? "Token undangan tidak ditemukan."
+    : !session
+      ? "Anda harus masuk terlebih dahulu untuk menerima undangan."
+      : result?.token === token
+        ? result.error
+        : null;
 
   return (
     <PageContainer metaTitle="Terima Undangan">

@@ -1,4 +1,5 @@
-import React, { forwardRef } from "react";
+import type React from "react";
+import { forwardRef } from "react";
 import { cn } from "~/lib/utils";
 import { HeadMetaData } from "./HeadMetaData";
 import { Header } from "./Header";
@@ -41,7 +42,7 @@ export const PageContainer = forwardRef<
         </main>
         {withFooter && (
           <footer className="flex min-h-16 border-t-2 p-4">
-            <p className="text-muted-foreground w-full text-center">
+            <p className="w-full text-center text-muted-foreground">
               © 2026 Kasirium. All rights reserved
             </p>
           </footer>

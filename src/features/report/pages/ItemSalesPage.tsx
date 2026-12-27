@@ -87,13 +87,17 @@ const ItemSalesPage = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Jumlah Produk Terjual</p>
+              <p className="text-sm text-muted-foreground">
+                Jumlah Produk Terjual
+              </p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : (data?.totalItems ?? 0).toLocaleString("id-ID")}
+                {isLoading
+                  ? "-"
+                  : (data?.totalItems ?? 0).toLocaleString("id-ID")}
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Kuantitas</p>
+              <p className="text-sm text-muted-foreground">Total Kuantitas</p>
               <p className="text-2xl font-bold">
                 {isLoading
                   ? "-"
@@ -101,7 +105,9 @@ const ItemSalesPage = () => {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Penjualan Kotor</p>
+              <p className="text-sm text-muted-foreground">
+                Total Penjualan Kotor
+              </p>
               <p className="text-2xl font-bold">
                 {isLoading
                   ? "-"
@@ -111,7 +117,9 @@ const ItemSalesPage = () => {
           </div>
 
           <Card className="p-4">
-            <h3 className="mb-4 text-lg font-semibold">Rincian Penjualan Produk</h3>
+            <h3 className="mb-4 text-lg font-semibold">
+              Rincian Penjualan Produk
+            </h3>
             {isLoading ? (
               <div className="space-y-2">
                 <Skeleton className="h-10 w-full" />
@@ -119,7 +127,7 @@ const ItemSalesPage = () => {
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : !data?.summary.length ? (
-              <div className="text-muted-foreground rounded-lg border p-8 text-center">
+              <div className="rounded-lg border p-8 text-center text-muted-foreground">
                 Belum ada data penjualan produk pada periode ini.
               </div>
             ) : (
@@ -175,5 +183,3 @@ const ItemSalesPage = () => {
 };
 
 export default ItemSalesPage;
-
-

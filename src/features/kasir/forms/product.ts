@@ -7,7 +7,7 @@ export const createProductFormSchema = z.object({
   stock: z.number().min(0, "Stok tidak boleh negatif"),
   minStock: z.number().min(0).optional(),
   categoryId: z
-    .string({ required_error: "Kategori wajib dipilih" })
+    .string({ error: "Kategori wajib dipilih" })
     .min(1, "Kategori wajib dipilih"),
 });
 

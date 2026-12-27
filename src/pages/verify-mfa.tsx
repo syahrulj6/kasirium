@@ -13,8 +13,6 @@ import {
 const VerifyMfaPage = () => {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isSendingCode, setIsSendingCode] = useState(false);
-  const [canResend, setCanResend] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const initialCodeSent = useRef(false);
   const router = useRouter();
@@ -30,27 +28,27 @@ const VerifyMfaPage = () => {
     if (initialCodeSent.current) return;
 
     try {
-      setIsSendingCode(true);
       initialCodeSent.current = true;
       await sendMfaCode.mutateAsync();
       toast.success("Verification code sent to your email");
     } catch {
       initialCodeSent.current = false;
       toast.error("Failed to send verification code");
-    } finally {
-      setIsSendingCode(false);
     }
   }, [sendMfaCode]);
+
+  const isSendingCode = sendMfaCode.isPending;
 
   // Send initial code and setup countdown
   useEffect(() => {
     void sendInitialCode();
+  }, [sendInitialCode]);
 
+  useEffect(() => {
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          setCanResend(true);
           return 0;
         }
         return prev - 1;
@@ -58,7 +56,9 @@ const VerifyMfaPage = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [sendInitialCode]);
+  }, []);
+
+  const canResend = countdown === 0;
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -83,29 +83,12 @@ const VerifyMfaPage = () => {
     if (!canResend || isSendingCode) return;
 
     try {
-      setIsSendingCode(true);
-      setCanResend(false);
       setCountdown(60);
-
       await sendMfaCode.mutateAsync();
-
-      const timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            setCanResend(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-
       toast.success("New code sent to your email");
     } catch {
       toast.error("Failed to resend code");
-      setCanResend(true);
-    } finally {
-      setIsSendingCode(false);
+      setCountdown(0);
     }
   };
 
@@ -161,5 +144,3 @@ const VerifyMfaPage = () => {
 };
 
 export default VerifyMfaPage;
-
-

@@ -28,7 +28,7 @@ const VerifyEmailPage = () => {
         {isPending && (
           <>
             <h1 className="text-xl font-semibold">Memverifikasi email...</h1>
-            <p className="text-muted-foreground mt-2 text-sm">
+            <p className="mt-2 text-sm text-muted-foreground">
               Mohon tunggu sebentar.
             </p>
           </>
@@ -36,8 +36,10 @@ const VerifyEmailPage = () => {
 
         {isSuccess && (
           <>
-            <h1 className="text-xl font-semibold">Email berhasil diverifikasi</h1>
-            <p className="text-muted-foreground mt-2 text-sm">
+            <h1 className="text-xl font-semibold">
+              Email berhasil diverifikasi
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
               Akun Anda sudah aktif, silakan login.
             </p>
             <Button asChild className="mt-6 w-full">
@@ -49,7 +51,7 @@ const VerifyEmailPage = () => {
         {isError && (
           <>
             <h1 className="text-xl font-semibold">Verifikasi gagal</h1>
-            <p className="text-muted-foreground mt-2 text-sm">
+            <p className="mt-2 text-sm text-muted-foreground">
               {error.message}
             </p>
             <Button asChild variant="outline" className="mt-6 w-full">

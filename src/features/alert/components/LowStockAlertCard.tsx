@@ -36,7 +36,10 @@ interface LowStockAlertCardProps {
   };
 }
 
-export const LowStockAlertCard = ({ warungId, product }: LowStockAlertCardProps) => {
+export const LowStockAlertCard = ({
+  warungId,
+  product,
+}: LowStockAlertCardProps) => {
   const isOutOfStock = product.status === "OUT_OF_STOCK";
   const [open, setOpen] = useState(false);
   const [quantityToAdd, setQuantityToAdd] = useState<number>(
@@ -99,21 +102,22 @@ export const LowStockAlertCard = ({ warungId, product }: LowStockAlertCardProps)
             </p>
           </div>
           <h3 className="truncate font-semibold">{product.name}</h3>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {product.category?.name ?? "Tanpa Kategori"}
           </p>
-          <p className="text-primary text-sm font-semibold">
+          <p className="text-sm font-semibold text-primary">
             {formatRupiah(product.price)}
           </p>
           <p className="mt-1 text-xs">
-            Stok saat ini: <span className="font-semibold">{product.stock}</span> /
-            Minimum: <span className="font-semibold">{product.threshold}</span>
+            Stok saat ini:{" "}
+            <span className="font-semibold">{product.stock}</span> / Minimum:{" "}
+            <span className="font-semibold">{product.threshold}</span>
           </p>
         </div>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           Kurang {Math.max(product.stockGap, 0)} untuk capai minimum
         </p>
         <div className="flex items-center gap-2">
@@ -130,13 +134,17 @@ export const LowStockAlertCard = ({ warungId, product }: LowStockAlertCardProps)
               </DialogHeader>
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <Label htmlFor={`qty-${product.id}`}>Jumlah Ditambahkan</Label>
+                  <Label htmlFor={`qty-${product.id}`}>
+                    Jumlah Ditambahkan
+                  </Label>
                   <Input
                     id={`qty-${product.id}`}
                     type="number"
                     min={1}
                     value={quantityToAdd}
-                    onChange={(e) => setQuantityToAdd(Number(e.target.value) || 1)}
+                    onChange={(e) =>
+                      setQuantityToAdd(Number(e.target.value) || 1)
+                    }
                   />
                 </div>
                 <div className="space-y-1">
@@ -148,18 +156,23 @@ export const LowStockAlertCard = ({ warungId, product }: LowStockAlertCardProps)
                     placeholder="Contoh: Restok supplier pagi"
                   />
                 </div>
-                <Button className="w-full" onClick={() => void handleRestock()} disabled={isPending}>
+                <Button
+                  className="w-full"
+                  onClick={() => void handleRestock()}
+                  disabled={isPending}
+                >
                   {isPending ? "Menyimpan..." : "Simpan Restok"}
                 </Button>
               </div>
             </DialogContent>
           </Dialog>
           <Button asChild size="sm" variant="outline">
-            <Link href={`/dashboard/kasir/${warungId}/product`}>Kelola Produk</Link>
+            <Link href={`/dashboard/kasir/${warungId}/product`}>
+              Kelola Produk
+            </Link>
           </Button>
         </div>
       </div>
     </Card>
   );
 };
-

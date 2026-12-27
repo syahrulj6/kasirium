@@ -73,12 +73,16 @@ export async function deleteProductPicture(imageUrl: string) {
       const uploadIndex = url.pathname.indexOf(uploadMarker);
 
       if (uploadIndex >= 0) {
-        const afterUpload = url.pathname.slice(uploadIndex + uploadMarker.length);
+        const afterUpload = url.pathname.slice(
+          uploadIndex + uploadMarker.length,
+        );
         const withoutVersion = afterUpload.replace(/^v\d+\//, "");
         const publicId = withoutVersion.replace(/\.[^.]+$/, "");
 
         if (publicId) {
-          await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+          await cloudinary.uploader.destroy(publicId, {
+            resource_type: "image",
+          });
           return;
         }
       }

@@ -231,4 +231,3 @@ export const generatePDFReport = async (
   const fileName = `laporan-${warungName.toLowerCase().replace(/\s+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`;
   pdf.save(fileName);
 };
-

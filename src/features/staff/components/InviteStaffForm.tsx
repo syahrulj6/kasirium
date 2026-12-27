@@ -1,5 +1,5 @@
 import React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "~/components/ui/button";
@@ -30,7 +30,7 @@ export function InviteStaffForm({
   defaultWarungId?: string;
   onSuccess?: () => void;
 }) {
-  const { register, handleSubmit, setValue, resetField, formState, watch } =
+  const { register, handleSubmit, setValue, resetField, formState, control } =
     useForm<FormData>({
       resolver: zodResolver(schema),
       defaultValues: {
@@ -44,8 +44,8 @@ export function InviteStaffForm({
   }, [defaultWarungId, setValue]);
 
   const createInvitation = api.staff.createInvitation.useMutation();
-  const selectedRole = watch("role");
-  const selectedWarung = watch("warungId");
+  const selectedRole = useWatch({ control, name: "role" });
+  const selectedWarung = useWatch({ control, name: "warungId" });
   const [inviteLink, setInviteLink] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<{
     type: "success" | "error";
@@ -88,7 +88,7 @@ export function InviteStaffForm({
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <h3 className="text-base font-semibold">Undang via Email</h3>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Kirim undangan dan atur peran akses dalam satu langkah.
           </p>
         </div>
@@ -154,7 +154,7 @@ export function InviteStaffForm({
           </Button>
         </div>
 
-        <div className="text-muted-foreground text-sm">
+        <div className="text-sm text-muted-foreground">
           Undangan berlaku 7 hari. Pengguna yang diundang harus menerima
           undangan lewat link yang dikirim ke email.
         </div>
@@ -172,7 +172,7 @@ export function InviteStaffForm({
         )}
 
         {inviteLink && (
-          <div className="bg-background mt-3 rounded-md border p-3">
+          <div className="mt-3 rounded-md border bg-background p-3">
             <div className="mb-2 text-sm">
               Link undangan (salin dan kirim ke penerima jika diperlukan):
             </div>
@@ -180,11 +180,11 @@ export function InviteStaffForm({
               <input
                 readOnly
                 value={inviteLink}
-                className="border-input bg-background flex-1 rounded-md border px-2 py-1 text-sm"
+                className="flex-1 rounded-md border border-input bg-background px-2 py-1 text-sm"
               />
               <button
                 type="button"
-                className="bg-primary rounded-md px-3 py-1 text-white"
+                className="rounded-md bg-primary px-3 py-1 text-white"
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(inviteLink);
@@ -200,10 +200,10 @@ export function InviteStaffForm({
                 {copied ? "Tersalin" : "Salin"}
               </button>
             </div>
-            <div className="text-muted-foreground mt-2 text-xs">
-              Link ini khusus untuk kasir yang dipilih dan hanya akan menambahkan
-              pengguna yang menerima ke kasir tersebut. Jaga kerahasiaan link dan
-              kirim hanya ke penerima yang dituju.
+            <div className="mt-2 text-xs text-muted-foreground">
+              Link ini khusus untuk kasir yang dipilih dan hanya akan
+              menambahkan pengguna yang menerima ke kasir tersebut. Jaga
+              kerahasiaan link dan kirim hanya ke penerima yang dituju.
             </div>
           </div>
         )}

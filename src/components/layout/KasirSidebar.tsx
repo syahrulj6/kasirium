@@ -16,7 +16,7 @@ type SidebarProps = {
 
 export const KasirSidebar = ({ menuItems }: SidebarProps) => {
   return (
-    <aside className="bg-background flex h-screen w-full flex-col items-center border-r md:py-6 lg:w-40">
+    <aside className="flex h-screen w-full flex-col items-center border-r bg-background md:py-6 lg:w-40">
       {/* Logo */}
       <div className="mb-5 md:mb-8">
         <Link href="/dashboard/kasir">
@@ -60,7 +60,7 @@ const SidebarItem = ({ label, active, icon, href }: SidebarItemProps) => {
     <Link href={href} className="w-full">
       <div
         className={cn(
-          "hover:bg-primary hover:text-background flex w-full items-center gap-4 rounded-lg p-2 transition lg:justify-start lg:px-4 lg:py-2",
+          "flex w-full items-center gap-4 rounded-lg p-2 transition hover:bg-primary hover:text-background lg:justify-start lg:px-4 lg:py-2",
           active ? "bg-primary text-background" : "text-muted-foreground",
         )}
       >
@@ -70,6 +70,3 @@ const SidebarItem = ({ label, active, icon, href }: SidebarItemProps) => {
     </Link>
   );
 };
-
-
-

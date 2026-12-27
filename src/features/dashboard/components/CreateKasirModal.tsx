@@ -95,4 +95,3 @@ export const CreateKasirModal = ({ refetch }: CreateKasirModalProps) => {
     </Dialog>
   );
 };
-

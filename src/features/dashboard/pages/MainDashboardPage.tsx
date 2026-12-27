@@ -47,13 +47,13 @@ const MainDashboardPage = () => {
               className="h-8 pl-8 text-sm md:pl-10 md:text-sm"
             />
             <Label htmlFor="search">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 md:h-4 md:w-4" />
+              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground md:h-4 md:w-4" />
             </Label>
           </div>
         </div>
 
         {isLoading && (
-          <div className="text-muted-foreground mt-4 text-center text-sm">
+          <div className="mt-4 text-center text-sm text-muted-foreground">
             Memuat data...
           </div>
         )}
@@ -67,7 +67,7 @@ const MainDashboardPage = () => {
         {!isLoading &&
           debouncedSearchTerm &&
           (!displayData || displayData.length === 0) && (
-            <div className="text-muted-foreground mt-4 text-center text-sm">
+            <div className="mt-4 text-center text-sm text-muted-foreground">
               Tidak ada kasir yang ditemukan dengan nama &quot;
               {debouncedSearchTerm}&quot;
             </div>
@@ -78,5 +78,3 @@ const MainDashboardPage = () => {
 };
 
 export default MainDashboardPage;
-
-

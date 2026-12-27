@@ -88,13 +88,15 @@ const PaymenMethodPage = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Transaksi</p>
+              <p className="text-sm text-muted-foreground">Total Transaksi</p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : (data?.totalOrders ?? 0).toLocaleString("id-ID")}
+                {isLoading
+                  ? "-"
+                  : (data?.totalOrders ?? 0).toLocaleString("id-ID")}
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Total Nominal</p>
+              <p className="text-sm text-muted-foreground">Total Nominal</p>
               <p className="text-2xl font-bold">
                 {isLoading
                   ? "-"
@@ -102,9 +104,13 @@ const PaymenMethodPage = () => {
               </p>
             </Card>
             <Card className="p-4">
-              <p className="text-muted-foreground text-sm">Jumlah Metode Aktif</p>
+              <p className="text-sm text-muted-foreground">
+                Jumlah Metode Aktif
+              </p>
               <p className="text-2xl font-bold">
-                {isLoading ? "-" : (data?.summary.length ?? 0).toLocaleString("id-ID")}
+                {isLoading
+                  ? "-"
+                  : (data?.summary.length ?? 0).toLocaleString("id-ID")}
               </p>
             </Card>
           </div>
@@ -120,7 +126,7 @@ const PaymenMethodPage = () => {
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : !data?.summary.length ? (
-              <div className="text-muted-foreground rounded-lg border p-8 text-center">
+              <div className="rounded-lg border p-8 text-center text-muted-foreground">
                 Belum ada data pembayaran pada periode ini.
               </div>
             ) : (
@@ -173,6 +179,3 @@ const PaymenMethodPage = () => {
 };
 
 export default PaymenMethodPage;
-
-
-

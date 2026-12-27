@@ -2,10 +2,10 @@ import { z } from "zod";
 
 const optionalUrl = z
   .string()
+  .trim()
   .optional()
-  .transform((value) => (value?.trim() ? value.trim() : undefined))
   .refine((value) => !value || /^https?:\/\/.+/.test(value), {
-    message: "Must be a valid URL",
+    error: "Must be a valid URL",
   });
 
 export const createKasirFormSchema = z.object({
@@ -23,4 +23,3 @@ export const createKasirFormSchema = z.object({
     .optional(),
   logoUrl: optionalUrl,
 });
-

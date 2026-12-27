@@ -1,0 +1,24 @@
+# Dokumentasi WarungKu POS v2
+
+Dokumen acuan sebelum dan selama refactor v2 (schema `m_`/`t_`/`r_`, App Router, modular monolith, billing).
+
+| Dokumen                              | Isi                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| [PRD.md](./PRD.md)                   | Visi produk, persona, permission matrix, ruang lingkup fungsional, NFR, roadmap, acceptance criteria       |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Modular monolith, struktur direktori, multi-tenancy, auth/session, transaksi, billing, testing, deployment |
+| [ERD.md](./ERD.md)                   | Skema tabel `m_`, `t_`, `r_`, enum, aturan data, pemetaan dari schema lama                                 |
+| [BILLING.md](./BILLING.md)           | Plan, feature/entitlement, lifecycle subscription, invoice, pembayaran manual, adapter gateway, gating     |
+| [POS_FLOWS.md](./POS_FLOWS.md)       | Alur onboarding, katalog/inventori, shift, checkout, void/refund, hutang, laporan, staf, billing           |
+
+## Status
+
+- **Phase 0 — Selesai:** dokumentasi PRD, arsitektur, ERD, billing, dan alur POS.
+- **Phase 0.5 — Selesai:** upgrade tech stack (Node 24 LTS, pnpm 12, Next 16.5, React 19.3, TypeScript 6, Prisma 7.10, Zod 4, tRPC 11.37, ESLint 9 flat config, Vitest 5, Playwright, pino/Sentry, adapter email, pg-boss, CI Node 24).
+- **Phase 1 — Berikutnya:** backup & reset database dev, baseline migration schema baru, seed role/permission/plan/feature, foundation App Router + tRPC + Better Auth + RBAC.
+
+## Keputusan yang Disepakati
+
+1. Prefix tabel: `m_` master, `t_` transaksi, `r_` relasi/riwayat.
+2. Database dev di-reset dan dibangun ulang dengan schema baru (bukan migrasi data lama).
+3. Arsitektur: Next.js App Router + modular monolith.
+4. Billing: provider-agnostic (manual bank transfer + adapter gateway Midtrans/Xendit/Stripe).

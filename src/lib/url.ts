@@ -29,4 +29,3 @@ export function getAppBaseUrl(req?: IncomingMessage) {
 
   return configured || "http://localhost:3000";
 }
-

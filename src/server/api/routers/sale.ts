@@ -352,7 +352,7 @@ export const saleRouter = createTRPCRouter({
           orderBy: { createdAt: "desc" },
         });
         return sale;
-      } catch (err) {
+      } catch {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch sale",
@@ -382,7 +382,7 @@ export const saleRouter = createTRPCRouter({
           orderBy: { createdAt: "desc" },
         });
         return sale;
-      } catch (err) {
+      } catch {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch sale",

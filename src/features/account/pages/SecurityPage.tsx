@@ -15,7 +15,11 @@ const SecurityPage = () => {
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
 
-  const { data: mfaData, refetch, isLoading } = api.security.getMfaStatus.useQuery();
+  const {
+    data: mfaData,
+    refetch,
+    isLoading,
+  } = api.security.getMfaStatus.useQuery();
   const generateSecret = api.security.generateMfaSecret.useMutation();
   const enableMfa = api.security.enableMfa.useMutation();
   const disableMfa = api.security.disableMfa.useMutation();
@@ -91,14 +95,17 @@ const SecurityPage = () => {
           <h1 className="text-xl font-semibold md:text-2xl">
             Multi-Factor Authentication
           </h1>
-          <p className="text-muted-foreground text-sm">
-            Tambahkan verifikasi email saat login untuk meningkatkan keamanan akun.
+          <p className="text-sm text-muted-foreground">
+            Tambahkan verifikasi email saat login untuk meningkatkan keamanan
+            akun.
           </p>
         </div>
 
         <Card>
           <CardHeader className="-mb-2">
-            <CardTitle className="text-base font-semibold">Status Keamanan</CardTitle>
+            <CardTitle className="text-base font-semibold">
+              Status Keamanan
+            </CardTitle>
           </CardHeader>
           <Separator />
           <CardContent className="space-y-4 pt-6">
@@ -116,8 +123,9 @@ const SecurityPage = () => {
                       <ShieldCheck className="h-4 w-4 text-green-600" />
                       MFA Aktif
                     </h3>
-                    <p className="text-muted-foreground text-sm">
-                      Akun Anda sudah dilindungi verifikasi email saat proses login.
+                    <p className="text-sm text-muted-foreground">
+                      Akun Anda sudah dilindungi verifikasi email saat proses
+                      login.
                     </p>
                   </div>
                   <Button
@@ -140,8 +148,9 @@ const SecurityPage = () => {
                     <ShieldAlert className="h-4 w-4 text-amber-600" />
                     MFA Belum Aktif
                   </h3>
-                  <p className="text-muted-foreground text-sm">
-                    Aktifkan MFA untuk mengurangi risiko akses akun yang tidak sah.
+                  <p className="text-sm text-muted-foreground">
+                    Aktifkan MFA untuk mengurangi risiko akses akun yang tidak
+                    sah.
                   </p>
                 </div>
                 <Button onClick={handleGenerateMfa} disabled={isMutating}>
@@ -157,7 +166,7 @@ const SecurityPage = () => {
             {step === "verify" && !mfaData?.mfaEnabled && (
               <div className="space-y-4 rounded-md border p-4">
                 <h4 className="font-medium">Verifikasi Email</h4>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   Masukkan kode 6 digit yang dikirim ke email Anda untuk
                   menyelesaikan aktivasi MFA.
                 </p>
@@ -204,7 +213,7 @@ const SecurityPage = () => {
             {step === "enabled" && backupCodes.length > 0 && (
               <div className="space-y-4 rounded-md border p-4">
                 <h4 className="font-medium">Backup Codes</h4>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   Simpan kode ini di tempat aman. Kode dapat dipakai jika Anda
                   tidak bisa menerima email verifikasi.
                 </p>
@@ -212,7 +221,7 @@ const SecurityPage = () => {
                   {backupCodes.map((code) => (
                     <div
                       key={code}
-                      className="bg-muted rounded-md p-2 text-center font-mono text-sm"
+                      className="rounded-md bg-muted p-2 text-center font-mono text-sm"
                     >
                       {code}
                     </div>

@@ -9,21 +9,21 @@ import {
   FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { type AuthFormSchema } from "../forms/auth";
+import { type LoginFormSchema } from "../forms/auth";
 import Link from "next/link";
 import { Label } from "~/components/ui/label";
 import { Checkbox } from "~/components/ui/checkbox";
 import { useState } from "react";
 
 type LoginFormInnerProps = {
-  onLoginSubmit: (values: AuthFormSchema) => void;
+  onLoginSubmit: (values: LoginFormSchema) => void;
   isLoading?: boolean;
   buttonText?: string;
   showPassword?: boolean;
 };
 
 export const LoginFormInner = (props: LoginFormInnerProps) => {
-  const form = useFormContext<AuthFormSchema>();
+  const form = useFormContext<LoginFormSchema>();
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
   return (
@@ -51,10 +51,7 @@ export const LoginFormInner = (props: LoginFormInnerProps) => {
           <FormItem>
             <FormLabel>Password</FormLabel>
             <FormControl>
-              <Input
-                type={showPassword ? "text" : "password"}
-                {...field}
-              />
+              <Input type={showPassword ? "text" : "password"} {...field} />
             </FormControl>
             <FormDescription />
             <FormMessage />

@@ -157,7 +157,7 @@ const ProductPage = () => {
               <ProductSkeleton key={`skeleton-${index}`} />
             ))
           ) : productData?.length === 0 ? (
-            <div className="text-muted-foreground col-span-full text-center">
+            <div className="col-span-full text-center text-muted-foreground">
               Produk tidak ditemukan
             </div>
           ) : (
@@ -170,12 +170,17 @@ const ProductPage = () => {
                 price={product.price}
                 stock={product.stock}
                 onEdit={
-                  canManageProducts ? () => setEditingProduct(product) : undefined
+                  canManageProducts
+                    ? () => setEditingProduct(product)
+                    : undefined
                 }
                 onDelete={
                   canManageProducts
                     ? () =>
-                        setDeletingProduct({ id: product.id, name: product.name })
+                        setDeletingProduct({
+                          id: product.id,
+                          name: product.name,
+                        })
                     : undefined
                 }
                 canManageProducts={canManageProducts}
@@ -215,8 +220,8 @@ const ProductPage = () => {
             <AlertDialogHeader>
               <AlertDialogTitle>Hapus Produk</AlertDialogTitle>
               <AlertDialogDescription>
-                Produk {deletingProduct?.name} akan disembunyikan dari daftar dan
-                tidak bisa dipilih lagi di kasir.
+                Produk {deletingProduct?.name} akan disembunyikan dari daftar
+                dan tidak bisa dipilih lagi di kasir.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

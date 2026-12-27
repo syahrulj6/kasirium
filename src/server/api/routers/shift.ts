@@ -3,7 +3,6 @@ import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, privateProcedure } from "../trpc";
 import {
   assertStaffOrAbove,
-  assertManagerOrOwner,
   getAuthorizedWarungIds,
 } from "~/server/api/utils/roles";
 

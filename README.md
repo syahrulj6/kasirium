@@ -1,29 +1,76 @@
-# Create T3 App
+# WarungKu POS
 
-This is a [T3 Stack](https://create.t3.gg/) project bootstrapped with `create-t3-app`.
+Multi-tenant, multi-outlet Point of Sale (POS) untuk UMKM hingga usaha menengah. Dibangun sebagai modular monolith dengan Next.js App Router, React 19, tRPC v11, Prisma 7, PostgreSQL, Better Auth (Phase 1), dan Tailwind CSS v4.
 
-## What's next? How do I make an app with this?
+## Dokumentasi
 
-We try to keep this project as simple as possible, so you can start with just the scaffolding we set up for you, and add additional things later when they become necessary.
+- [PRD](./docs/PRD.md) — visi produk, persona, permission matrix, ruang lingkup, NFR, roadmap
+- [Arsitektur](./docs/ARCHITECTURE.md) — modular monolith, multi-tenancy, auth, transaksi, tech stack
+- [ERD](./docs/ERD.md) — skema `m_`/`t_`/`r_`
+- [Billing](./docs/BILLING.md) — plan, entitlement, subscription, invoice, provider adapter
+- [POS Flows](./docs/POS_FLOWS.md) — alur onboarding, shift, checkout, refund, hutang, laporan
+- [Indeks dokumentasi](./docs/README.md)
 
-If you are not familiar with the different technologies used in this project, please refer to the respective docs. If you still are in the wind, please join our [Discord](https://t3.gg/discord) and ask for help.
+## Tech Stack
 
-- [Next.js](https://nextjs.org)
-- [NextAuth.js](https://next-auth.js.org)
-- [Prisma](https://prisma.io)
-- [Drizzle](https://orm.drizzle.team)
-- [Tailwind CSS](https://tailwindcss.com)
-- [tRPC](https://trpc.io)
+| Area                      | Teknologi                                                            |
+| ------------------------- | -------------------------------------------------------------------- |
+| Runtime / package manager | Node 24 LTS (`.nvmrc`), pnpm 12                                      |
+| Framework                 | Next.js 16.5 (App Router target), React 19.3                         |
+| Bahasa                    | TypeScript 6.0 (strict)                                              |
+| Data                      | PostgreSQL 16, Prisma 7.10 + `@prisma/adapter-pg`                    |
+| API / validasi            | tRPC v11, TanStack Query 5, Zod 4, `@t3-oss/env-nextjs`              |
+| Auth                      | Better Auth 1.7 (integrasi flow di Phase 1)                          |
+| UI                        | Tailwind CSS v4, shadcn/ui, Radix, Lucide, Recharts 3, Sonner        |
+| Email / jobs              | Nodemailer / Resend adapter, pg-boss (Postgres)                      |
+| Observability             | pino, Sentry (opsional via env), `/api/health`                       |
+| Testing                   | Vitest 5, Testing Library, Playwright                                |
+| Lint / format             | ESLint 9 (flat config), Prettier 3, Husky + lint-staged + Commitlint |
+| CI                        | GitHub Actions (Node 24, pnpm, PostgreSQL service)                   |
 
-## Learn More
+## Prasyarat
 
-To learn more about the [T3 Stack](https://create.t3.gg/), take a look at the following resources:
+- Node.js `>=24.15.0` (gunakan `.nvmrc`)
+- pnpm `12.x` via Corepack: `corepack enable`
+- PostgreSQL 15+ (lokal atau Docker) dengan database `warungku`
 
-- [Documentation](https://create.t3.gg/)
-- [Learn the T3 Stack](https://create.t3.gg/en/faq#what-learning-resources-are-currently-available) — Check out these awesome tutorials
+## Setup Lokal
 
-You can check out the [create-t3-app GitHub repository](https://github.com/t3-oss/create-t3-app) — your feedback and contributions are welcome!
+```bash
+corepack enable
+pnpm install
+cp .env.example .env
+# sesuaikan DATABASE_URL dan variabel lain di .env
+pnpm prisma generate
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
 
-## How do I deploy this?
+Aplikasi berjalan di `http://localhost:4000`.
 
-Follow our deployment guides for [Vercel](https://create.t3.gg/en/deployment/vercel), [Netlify](https://create.t3.gg/en/deployment/netlify) and [Docker](https://create.t3.gg/en/deployment/docker) for more information.
+Seed default membuat akun admin lokal `admin@local.test` dengan password `password123` (ubah untuk environment non-lokal).
+
+## Scripts
+
+| Script                                    | Fungsi                                |
+| ----------------------------------------- | ------------------------------------- |
+| `pnpm dev`                                | Dev server Turbopack di port 4000     |
+| `pnpm build` / `pnpm start`               | Build dan jalankan production         |
+| `pnpm lint` / `pnpm lint:fix`             | ESLint flat config                    |
+| `pnpm typecheck`                          | `tsc --noEmit`                        |
+| `pnpm test`                               | Vitest (unit, component, integration) |
+| `pnpm test:coverage`                      | Coverage v8                           |
+| `pnpm test:e2e`                           | Playwright smoke test                 |
+| `pnpm format` / `pnpm format:check`       | Prettier                              |
+| `pnpm db:generate`                        | Generate Prisma client                |
+| `pnpm db:migrate` / `pnpm db:migrate:dev` | Deploy / dev migration                |
+| `pnpm db:seed`                            | Seed admin/demo                       |
+| `pnpm db:studio`                          | Prisma Studio                         |
+| `pnpm db:backup`                          | Backup Postgres                       |
+
+## Environment
+
+Lihat [`.env.example`](./.env.example). Variabel utama: `DATABASE_URL`, `NEXT_PUBLIC_BASE_URL`, `AUTH_SECRET`, `LOG_LEVEL`, `SMTP_*`/`RESEND_API_KEY`, `CLOUDINARY_*`, `BILLING_*`, dan opsional `SENTRY_*`.
+
+Tanpa SMTP/Resend, email verifikasi/undangan tidak dikirim; di development pesan ditulis ke log.

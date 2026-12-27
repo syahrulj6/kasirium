@@ -17,16 +17,10 @@ export default function StaffManagementPage() {
   const { session } = useSession();
   const { data: warungs, isLoading: warungsLoading } =
     api.kasir.getKasir.useQuery();
-  const [selectedWarung, setSelectedWarung] = React.useState<
+  const [selectedWarungState, setSelectedWarung] = React.useState<
     string | undefined
   >(undefined);
-
-  React.useEffect(() => {
-    const firstWarung = warungs?.[0];
-    if (firstWarung && !selectedWarung) {
-      setSelectedWarung(firstWarung.id);
-    }
-  }, [warungs, selectedWarung]);
+  const selectedWarung = selectedWarungState ?? warungs?.[0]?.id;
 
   const { data: staff, refetch: refetchStaff } = api.staff.listStaff.useQuery(
     { warungId: selectedWarung },
@@ -48,16 +42,18 @@ export default function StaffManagementPage() {
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
               Tim & Staf
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
+            <p className="mt-1 text-sm text-muted-foreground">
               Kelola undangan, peran, dan akses staf per kasir.
             </p>
           </div>
-          <Card className="bg-card/70 border-border/80">
+          <Card className="border-border/80 bg-card/70">
             <CardContent className="p-4">
-              <div className="text-muted-foreground text-xs uppercase">
+              <div className="text-xs text-muted-foreground uppercase">
                 Kasir Aktif
               </div>
-              <div className="mt-1 text-lg font-semibold">{selectedWarungName}</div>
+              <div className="mt-1 text-lg font-semibold">
+                {selectedWarungName}
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -72,7 +68,7 @@ export default function StaffManagementPage() {
           </section>
 
           <aside className="xl:col-span-4">
-            <Card className="bg-card/80 border-border/80 xl:sticky xl:top-6">
+            <Card className="border-border/80 bg-card/80 xl:sticky xl:top-6">
               <CardHeader className="pb-3">
                 <CardTitle>Undang Staf</CardTitle>
               </CardHeader>
@@ -97,7 +93,7 @@ export default function StaffManagementPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-muted-foreground mt-2 text-xs">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     Undangan baru akan ditautkan ke{" "}
                     <strong>{selectedWarungName}</strong>.
                   </p>

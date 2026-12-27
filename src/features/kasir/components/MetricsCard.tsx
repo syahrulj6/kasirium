@@ -21,7 +21,7 @@ export const MetricsCard = ({
         <div className="flex h-full flex-col justify-between">
           {" "}
           <div>
-            <p className="text-muted-foreground text-sm font-medium">{title}</p>
+            <p className="text-sm font-medium text-muted-foreground">{title}</p>
             <h3 className="text-2xl font-bold">{value}</h3>
           </div>
           {showChange && (

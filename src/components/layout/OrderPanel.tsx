@@ -20,7 +20,7 @@ export const OrderPanel = () => {
   return (
     <div className="min-w-0 overflow-x-hidden">
       {items.length === 0 ? (
-        <p className="text-muted-foreground text-center">Belum ada pesanan</p>
+        <p className="text-center text-muted-foreground">Belum ada pesanan</p>
       ) : (
         <>
           <div className="space-y-4">
@@ -41,7 +41,7 @@ export const OrderPanel = () => {
                 )}
                 <div className="min-w-0">
                   <h4 className="truncate font-medium">{item.name}</h4>
-                  <p className="text-primary text-sm font-semibold">
+                  <p className="text-sm font-semibold text-primary">
                     {formatRupiah(item.price)}
                   </p>
                 </div>
@@ -88,5 +88,3 @@ export const OrderPanel = () => {
     </div>
   );
 };
-
-

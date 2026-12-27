@@ -13,7 +13,9 @@ const HistoryPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [period, setPeriod] = useState<HistoryPeriod>("today");
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
+    new Date(),
+  );
 
   const buildDateRange = () => {
     const now = new Date();
@@ -141,5 +143,3 @@ const HistoryPage = () => {
 };
 
 export default HistoryPage;
-
-

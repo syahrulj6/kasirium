@@ -123,7 +123,7 @@ export const authRouter = createTRPCRouter({
     .input(
       z.object({
         email: z.string().email().toLowerCase(),
-        password: passwordSchema,
+        password: z.string().min(1),
       }),
     )
     .mutation(async ({ ctx, input }) => {

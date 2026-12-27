@@ -29,7 +29,7 @@ export const productRouter = createTRPCRouter({
         },
       });
       return products;
-    } catch (err) {
+    } catch {
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: "Failed to fetch products",
@@ -62,7 +62,7 @@ export const productRouter = createTRPCRouter({
           include: { category: true },
         });
         return products;
-      } catch (err) {
+      } catch {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch products",
@@ -100,7 +100,7 @@ export const productRouter = createTRPCRouter({
           include: { category: true },
         });
         return products;
-      } catch (err) {
+      } catch {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch products",
@@ -124,7 +124,7 @@ export const productRouter = createTRPCRouter({
         include: { category: true },
       });
       return products;
-    } catch (err) {
+    } catch {
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: "Failed to fetch trending products",
@@ -294,7 +294,7 @@ export const productRouter = createTRPCRouter({
           .min(0, "Stok minimum tidak boleh negatif")
           .optional(),
         categoryId: z
-          .string({ required_error: "Kategori wajib dipilih" })
+          .string({ error: "Kategori wajib dipilih" })
           .min(1, "Kategori wajib dipilih"),
         productPictureBase64: z.string().base64().optional(),
         removeProductPicture: z.boolean().optional(),

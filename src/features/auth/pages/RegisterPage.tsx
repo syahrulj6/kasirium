@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { RegisterFormInner } from "../components/RegisterFormInner";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useIsClient } from "~/hooks/useIsClient";
 
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination, Navigation } from "swiper/modules";
@@ -19,11 +19,7 @@ import "swiper/css/navigation";
 import { api } from "~/utils/api";
 
 const RegisterPage = () => {
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const isClient = useIsClient();
 
   const form = useForm<AuthFormSchema>({
     resolver: zodResolver(authFormSchema),
@@ -103,7 +99,7 @@ const RegisterPage = () => {
             </div>
 
             <h1 className="mb-2 text-2xl font-bold">Daftar Akun Baru</h1>
-            <p className="text-muted-foreground mb-8 text-sm">
+            <p className="mb-8 text-sm text-muted-foreground">
               Aplikasi Kasir Modern untuk Kasirium Anda
             </p>
 
@@ -120,15 +116,15 @@ const RegisterPage = () => {
               Sudah memiliki akun?{" "}
               <Link
                 href="/login"
-                className="text-primary font-bold hover:underline"
+                className="font-bold text-primary hover:underline"
               >
                 Masuk di sini
               </Link>
             </p>
 
-            <p className="text-muted-foreground mt-2 text-center text-xs">
+            <p className="mt-2 text-center text-xs text-muted-foreground">
               Dengan mendaftar, Anda menyetujui{" "}
-              <button className="hover:text-foreground underline transition-colors hover:cursor-pointer">
+              <button className="underline transition-colors hover:cursor-pointer hover:text-foreground">
                 Syarat dan Ketentuan
               </button>{" "}
               kami
@@ -187,5 +183,3 @@ const RegisterPage = () => {
 };
 
 export default RegisterPage;
-
-

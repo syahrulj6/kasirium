@@ -134,7 +134,7 @@ export const OrderList = ({ orders, isLoading }: OrderListProps) => {
             {orders.map((order) => (
               <tr
                 key={order.id}
-                className="hover:bg-muted/50 border-b"
+                className="border-b hover:bg-muted/50"
                 onClick={() => setSelectedOrder(order)}
               >
                 <td className="max-w-[100px] truncate px-4 py-2">
@@ -191,7 +191,7 @@ export const OrderList = ({ orders, isLoading }: OrderListProps) => {
             {orders.map((order) => (
               <tr
                 key={order.id}
-                className="hover:bg-muted/50 border-b text-xs"
+                className="border-b text-xs hover:bg-muted/50"
                 onClick={() => setSelectedOrder(order)}
               >
                 <td className="max-w-[80px] truncate px-3 py-2">
@@ -339,4 +339,3 @@ export const OrderList = ({ orders, isLoading }: OrderListProps) => {
     </div>
   );
 };
-

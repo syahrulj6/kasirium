@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import Head from "next/head";
 import { env } from "~/env";
 
@@ -17,10 +17,7 @@ export const HeadMetaData: React.FC<{
   const fullTitle =
     title === defaultTitle ? defaultTitle : `${title} | ${defaultTitle}`;
 
-  const baseUrl =
-    process.env.NODE_ENV === "development"
-      ? "http://localhost:3000"
-      : env.NEXT_PUBLIC_BASE_URL;
+  const baseUrl = env.NEXT_PUBLIC_BASE_URL;
 
   const pageUrl = new URL(pathname, baseUrl).toString();
   const socialImage = new URL(ogImageUrl, baseUrl).toString();

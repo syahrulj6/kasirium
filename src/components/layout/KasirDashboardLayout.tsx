@@ -1,4 +1,6 @@
-import { type ReactNode, useState, useEffect } from "react";
+import { type ReactNode, useState } from "react";
+import { useIsClient } from "~/hooks/useIsClient";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { KasirSidebar } from "./KasirSidebar";
 import { KasirHeader } from "./KasirHeader";
 import { GoHomeFill, GoClockFill } from "react-icons/go";
@@ -97,27 +99,16 @@ export const KasirDashboardLayout = ({
   const { id } = router.query;
   const kasirId = typeof id === "string" ? id : null;
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
+  const [isMobileRightPanelOpen, setIsMobileRightPanelOpen] = useState(false);
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const isClient = useIsClient();
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const showMobile = isClient && isMobile;
+  const showDesktop = isClient && !isMobile;
   const { data: myRole } = api.kasir.getMyRoleInKasir.useQuery(
     { warungId: kasirId! },
     { enabled: !!kasirId },
   );
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    setIsLeftSidebarOpen(!isMobile);
-    setIsRightPanelOpen(!isMobile);
-  }, [isMobile]);
 
   const filteredMenuItems = menuItems.filter((item) => {
     if (!kasirId) return false;
@@ -143,21 +134,21 @@ export const KasirDashboardLayout = ({
   const toggleRightPanel = () => setIsRightPanelOpen(!isRightPanelOpen);
 
   return (
-    <div className="bg-background flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col bg-background md:flex-row">
       <HeadMetaData
         title={metaTitle}
         metaDescription={metaDescription}
         pathname={pathname || router.pathname}
       />
       {/* Fixed Left Sidebar (Desktop) */}
-      {!isMobile && (
+      {showDesktop && (
         <div className="fixed top-0 left-0 z-30 h-screen w-40 border-r">
           <KasirSidebar menuItems={enhancedMenuItems} />
         </div>
       )}
 
       {/* Mobile Left Sidebar */}
-      {isMobile && (
+      {showMobile && (
         <div className="fixed top-4 left-4 z-50 md:hidden">
           <Sheet open={isLeftSidebarOpen} onOpenChange={setIsLeftSidebarOpen}>
             <SheetTrigger asChild>
@@ -186,7 +177,7 @@ export const KasirDashboardLayout = ({
         <KasirHeader
           toggleSidebar={toggleLeftSidebar}
           toggleRightPanel={withRightPanel ? toggleRightPanel : undefined}
-          className={!isMobile ? "ml-40" : ""}
+          className={showDesktop ? "ml-40" : ""}
           showRightPanelButton={withRightPanel}
         >
           {headerContent}
@@ -194,19 +185,19 @@ export const KasirDashboardLayout = ({
 
         <div className="flex flex-1">
           <main
-            className={`bg-accent/20 flex-1 overflow-auto ${!isMobile ? "ml-40" : ""}`}
+            className={`flex-1 overflow-auto bg-accent/20 ${showDesktop ? "ml-40" : ""}`}
           >
             <div className="flex flex-col p-4">{children}</div>
           </main>
 
           {/* Right Sidebar (Desktop) */}
-          {withRightPanel && !isMobile && (
+          {withRightPanel && showDesktop && (
             <div
               className={`relative transition-all duration-300 ${isRightPanelOpen ? "w-72 lg:w-80" : "w-0"}`}
             >
-              <div className="bg-background absolute inset-y-0 right-0 flex h-full border-l">
+              <div className="absolute inset-y-0 right-0 flex h-full border-l bg-background">
                 {isRightPanelOpen && (
-                  <div className="h-full w-72 overflow-y-auto overflow-x-hidden p-4 lg:w-80">
+                  <div className="h-full w-72 overflow-x-hidden overflow-y-auto p-4 lg:w-80">
                     <h3 className="mb-4 text-lg font-semibold">
                       Pesanan Saat Ini
                     </h3>
@@ -220,16 +211,19 @@ export const KasirDashboardLayout = ({
       </div>
 
       {/* Mobile Right Panel */}
-      {withRightPanel && isMobile && (
+      {withRightPanel && showMobile && (
         <div className="fixed right-4 bottom-4 z-50 md:hidden">
-          <Sheet open={isRightPanelOpen} onOpenChange={setIsRightPanelOpen}>
+          <Sheet
+            open={isMobileRightPanelOpen}
+            onOpenChange={setIsMobileRightPanelOpen}
+          >
             <SheetTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
                 className="rounded-full shadow-lg"
               >
-                {isRightPanelOpen ? (
+                {isMobileRightPanelOpen ? (
                   <PanelRightClose className="h-5 w-5" />
                 ) : (
                   <ShoppingCart className="h-5 w-5" />
@@ -253,5 +247,3 @@ export const KasirDashboardLayout = ({
     </div>
   );
 };
-
-

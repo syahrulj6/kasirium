@@ -19,7 +19,7 @@ export const KasirHeader = ({
   return (
     <div className={`sticky top-0 z-40 ${className}`}>
       {/* Main header bar */}
-      <header className="bg-background flex h-16 items-center justify-between border-b px-4">
+      <header className="flex h-16 items-center justify-between border-b bg-background px-4">
         <div className="flex items-center gap-4">
           <Button
             variant="ghost"
@@ -50,9 +50,8 @@ export const KasirHeader = ({
 
       {/* Mobile header content - shown below header */}
       {children && (
-        <div className="bg-background border-b p-4 md:hidden">{children}</div>
+        <div className="border-b bg-background p-4 md:hidden">{children}</div>
       )}
     </div>
   );
 };
-

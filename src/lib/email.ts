@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { sendMail } from "~/server/email/mailer";
 
 interface SendEmailParams {
   email: string;
@@ -17,27 +17,6 @@ export const sendVerificationEmail = async ({
   verificationUrl,
 }: SendEmailParams) => {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = Number(process.env.SMTP_PORT ?? "587");
-    const secure = String(process.env.SMTP_SECURE ?? "false") === "true";
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM ?? user;
-
-    if (!host || !user || !pass || !from) {
-      throw new Error("SMTP config is incomplete");
-    }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass,
-      },
-    });
-
     const emailHtml = verificationUrl
       ? `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -76,13 +55,7 @@ export const sendVerificationEmail = async ({
       ? "Verifikasi Email Akun Kasirium"
       : "Your Kasirium Verification Code";
 
-    await transporter.sendMail({
-      from,
-      to: email,
-      subject,
-      html: emailHtml,
-    });
-    return { success: true };
+    return await sendMail({ to: email, subject, html: emailHtml });
   } catch (error) {
     console.error("Email sending failed:", error);
     throw new Error("Email service unavailable");
@@ -94,27 +67,6 @@ export const sendInvitationEmail = async ({
   invitationUrl,
 }: SendInvitationEmailParams) => {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = Number(process.env.SMTP_PORT ?? "587");
-    const secure = String(process.env.SMTP_SECURE ?? "false") === "true";
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM ?? user;
-
-    if (!host || !user || !pass || !from) {
-      throw new Error("SMTP config is incomplete");
-    }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass,
-      },
-    });
-
     const subject = "Undangan Bergabung Tim Kasirium";
     const emailHtml = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -137,18 +89,9 @@ export const sendInvitationEmail = async ({
       </div>
     `;
 
-    await transporter.sendMail({
-      from,
-      to: email,
-      subject,
-      html: emailHtml,
-    });
-
-    return { success: true };
+    return await sendMail({ to: email, subject, html: emailHtml });
   } catch (error) {
     console.error("Invitation email sending failed:", error);
     throw new Error("Email service unavailable");
   }
 };
-
-

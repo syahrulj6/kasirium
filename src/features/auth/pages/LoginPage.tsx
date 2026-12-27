@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { PageContainer } from "~/components/layout/PageContainer";
 import { Button } from "~/components/ui/button";
 import { Form } from "~/components/ui/form";
-import { type AuthFormSchema, authFormSchema } from "../forms/auth";
+import { type LoginFormSchema, loginFormSchema } from "../forms/auth";
 import { toast } from "sonner";
 import { useRouter } from "next/router";
 import { LoginFormInner } from "../components/LoginFormInner";
@@ -16,19 +16,15 @@ import "swiper/css/pagination";
 import "swiper/css/navigation";
 import { ArrowLeft } from "lucide-react";
 import { api } from "~/utils/api";
-import { useEffect, useState } from "react";
-
+import { useState } from "react";
+import { useIsClient } from "~/hooks/useIsClient";
 
 const LoginPage = () => {
-  const form = useForm<AuthFormSchema>({
-    resolver: zodResolver(authFormSchema),
+  const form = useForm<LoginFormSchema>({
+    resolver: zodResolver(loginFormSchema),
   });
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const isClient = useIsClient();
 
   const router = useRouter();
   const nextPath =
@@ -40,13 +36,15 @@ const LoginPage = () => {
   const { mutateAsync: resendVerificationEmail, isPending: resendIsPending } =
     api.auth.resendVerificationEmail.useMutation();
 
-  const handleLoginSubmit = async (values: AuthFormSchema) => {
+  const handleLoginSubmit = async (values: LoginFormSchema) => {
     try {
       const result = await loginUser(values);
       setUnverifiedEmail(null);
 
       if (result.mfaRequired) {
-        await router.replace(`/verify-mfa?next=${encodeURIComponent(nextPath)}`);
+        await router.replace(
+          `/verify-mfa?next=${encodeURIComponent(nextPath)}`,
+        );
       } else {
         await router.replace(nextPath);
       }
@@ -143,7 +141,7 @@ const LoginPage = () => {
             <h1 className="mt-8 mb-2 text-3xl font-bold">
               Selamat Datang Kembali
             </h1>
-            <p className="text-muted-foreground mb-8">
+            <p className="mb-8 text-muted-foreground">
               Aplikasi Kasir Modern untuk Kasirium Anda
             </p>
 
@@ -159,9 +157,9 @@ const LoginPage = () => {
             {/* OAuth providers removed - Google OAuth disabled */}
 
             {unverifiedEmail && (
-              <div className="bg-primary/10 border-primary/30 mt-4 rounded-lg border p-4">
+              <div className="mt-4 rounded-lg border border-primary/30 bg-primary/10 p-4">
                 <p className="text-sm font-medium">Email belum diverifikasi</p>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Kami kirim ulang link verifikasi ke <b>{unverifiedEmail}</b>.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -187,8 +185,10 @@ const LoginPage = () => {
               Belum punya akun?{" "}
               <Link
                 href="/register"
-                className="text-primary font-bold hover:underline"
-              >Daftar</Link>
+                className="font-bold text-primary hover:underline"
+              >
+                Daftar
+              </Link>
             </p>
           </div>
 
@@ -244,6 +244,3 @@ const LoginPage = () => {
 };
 
 export default LoginPage;
-
-
-

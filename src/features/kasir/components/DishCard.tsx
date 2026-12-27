@@ -49,7 +49,7 @@ export const DishCard = ({
           <CardTitle className="text-lg md:text-xl">{title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground text-center text-sm">
+          <p className="text-center text-sm text-muted-foreground">
             Tidak ada menu tersedia
           </p>
         </CardContent>
@@ -81,7 +81,7 @@ export const DishCard = ({
             />
             <div className="flex flex-col">
               <h4 className="font-semibold">{dish.name}</h4>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Stok: <span className="text-primary">{dish.stock}</span>
               </p>
             </div>

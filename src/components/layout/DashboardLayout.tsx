@@ -1,4 +1,6 @@
-import { type ReactNode, useState, useEffect } from "react";
+import { useState, type ReactNode } from "react";
+import { useIsClient } from "~/hooks/useIsClient";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { AppSidebar } from "./AppSidebar";
 import { useRouter } from "next/router";
 import { Sheet, SheetContent, SheetTrigger } from "~/components/ui/sheet";
@@ -57,21 +59,10 @@ export const DashboardLayout = ({
 }: DashboardLayoutProps) => {
   const router = useRouter();
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    setIsLeftSidebarOpen(!isMobile);
-  }, [isMobile]);
+  const isClient = useIsClient();
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const showMobile = isClient && isMobile;
+  const showDesktop = isClient && !isMobile;
 
   const enhancedMenuItems = menuItems.map((item) => ({
     ...item,
@@ -79,7 +70,7 @@ export const DashboardLayout = ({
   }));
 
   return (
-    <div className="bg-background flex min-h-screen">
+    <div className="flex min-h-screen bg-background">
       <HeadMetaData
         title={metaTitle}
         metaDescription={metaDescription}
@@ -87,7 +78,7 @@ export const DashboardLayout = ({
       />
 
       {/* Mobile left sidebar toggle button */}
-      {isMobile && (
+      {showMobile && (
         <div className="fixed top-3 left-3 z-50 md:hidden">
           <Sheet open={isLeftSidebarOpen} onOpenChange={setIsLeftSidebarOpen}>
             <SheetTrigger asChild>
@@ -107,9 +98,9 @@ export const DashboardLayout = ({
       )}
 
       {/* Desktop left sidebar */}
-      {!isMobile && <AppSidebar menuItems={enhancedMenuItems} />}
+      {showDesktop && <AppSidebar menuItems={enhancedMenuItems} />}
 
-      <main className="bg-background flex flex-1 flex-col overflow-auto">
+      <main className="flex flex-1 flex-col overflow-auto bg-background">
         <div className="flex h-14 justify-end border-b px-4 py-4 md:px-6">
           <div className="flex items-center gap-4">
             <AccountDropdown />

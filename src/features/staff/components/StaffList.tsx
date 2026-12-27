@@ -53,21 +53,21 @@ export function StaffList({
   }
 
   return (
-    <Card className="bg-card/80 border-border/80">
+    <Card className="border-border/80 bg-card/80">
       <CardHeader>
         <CardTitle>Tim</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
           {staff?.length === 0 && (
-            <div className="text-muted-foreground text-sm">
+            <div className="text-sm text-muted-foreground">
               Belum ada staf pada kasir ini.
             </div>
           )}
           {staff?.map((s) => (
             <div
               key={s.id}
-              className="bg-background/60 border-border/70 flex flex-col gap-3 rounded-lg border px-3 py-3 md:flex-row md:items-center md:justify-between"
+              className="flex flex-col gap-3 rounded-lg border border-border/70 bg-background/60 px-3 py-3 md:flex-row md:items-center md:justify-between"
             >
               <div className="flex items-center gap-3">
                 <Avatar>
@@ -77,7 +77,7 @@ export function StaffList({
                 </Avatar>
                 <div>
                   <div className="font-medium">{s.user?.email ?? s.userId}</div>
-                  <div className="text-muted-foreground text-sm">
+                  <div className="text-sm text-muted-foreground">
                     {roleLabel[s.role as WarungStaffRole] ?? s.role}
                   </div>
                 </div>

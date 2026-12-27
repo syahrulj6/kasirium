@@ -20,7 +20,7 @@ const DocsPage = () => {
   const sections = [
     {
       title: "Memulai",
-      icon: <IoPlayOutline className="text-primary text-xl" />,
+      icon: <IoPlayOutline className="text-xl text-primary" />,
       content: [
         "Pengenalan Kasirium",
         "Persyaratan Sistem",
@@ -29,7 +29,7 @@ const DocsPage = () => {
     },
     {
       title: "Autentikasi",
-      icon: <IoPersonOutline className="text-primary text-xl" />,
+      icon: <IoPersonOutline className="text-xl text-primary" />,
       content: [
         "Registrasi dan verifikasi email",
         "Login aman ke dashboard",
@@ -39,7 +39,7 @@ const DocsPage = () => {
     },
     {
       title: "Manajemen Kasirium",
-      icon: <IoStorefrontOutline className="text-primary text-xl" />,
+      icon: <IoStorefrontOutline className="text-xl text-primary" />,
       content: [
         "Buat data usaha pertama",
         "Atur profil usaha",
@@ -49,7 +49,7 @@ const DocsPage = () => {
     },
     {
       title: "Manajemen Produk",
-      icon: <IoListOutline className="text-primary text-xl" />,
+      icon: <IoListOutline className="text-xl text-primary" />,
       content: [
         "Tambah kategori sebelum input produk",
         "Input produk, harga, dan stok awal",
@@ -59,7 +59,7 @@ const DocsPage = () => {
     },
     {
       title: "Transaksi",
-      icon: <IoCartOutline className="text-primary text-xl" />,
+      icon: <IoCartOutline className="text-xl text-primary" />,
       content: [
         "Buat transaksi penjualan",
         "Pilih metode pembayaran",
@@ -69,7 +69,7 @@ const DocsPage = () => {
     },
     {
       title: "Laporan",
-      icon: <IoCashOutline className="text-primary text-xl" />,
+      icon: <IoCashOutline className="text-xl text-primary" />,
       content: [
         "Review ringkasan penjualan harian",
         "Analisis produk dan kategori terlaris",
@@ -80,8 +80,12 @@ const DocsPage = () => {
 
     {
       title: "Bantuan",
-      icon: <IoHelpCircleOutline className="text-primary text-xl" />,
-      content: ["FAQ penggunaan", "Panduan troubleshooting", "Kebijakan privasi"],
+      icon: <IoHelpCircleOutline className="text-xl text-primary" />,
+      content: [
+        "FAQ penggunaan",
+        "Panduan troubleshooting",
+        "Kebijakan privasi",
+      ],
     },
   ];
 
@@ -120,7 +124,7 @@ const DocsPage = () => {
 
   const dailyWorkflow = [
     {
-      icon: <IoFlashOutline className="text-primary mt-0.5 text-xl" />,
+      icon: <IoFlashOutline className="mt-0.5 text-xl text-primary" />,
       title: "Sebelum Buka Toko",
       points: [
         "Pastikan stok produk utama sudah terisi.",
@@ -129,7 +133,7 @@ const DocsPage = () => {
       ],
     },
     {
-      icon: <IoCartOutline className="text-primary mt-0.5 text-xl" />,
+      icon: <IoCartOutline className="mt-0.5 text-xl text-primary" />,
       title: "Saat Jam Operasional",
       points: [
         "Input semua penjualan langsung dari menu transaksi.",
@@ -138,7 +142,9 @@ const DocsPage = () => {
       ],
     },
     {
-      icon: <IoCheckmarkCircleOutline className="text-primary mt-0.5 text-xl" />,
+      icon: (
+        <IoCheckmarkCircleOutline className="mt-0.5 text-xl text-primary" />
+      ),
       title: "Saat Tutup Toko",
       points: [
         "Bandingkan uang fisik dengan total transaksi kas.",
@@ -171,8 +177,9 @@ const DocsPage = () => {
             <h1 className="text-2xl font-semibold md:text-3xl">
               Kasirium Documentation
             </h1>
-            <p className="text-muted-foreground text-sm">
-              Panduan praktis agar Anda bisa menjalankan POS dengan cepat dan rapi
+            <p className="text-sm text-muted-foreground">
+              Panduan praktis agar Anda bisa menjalankan POS dengan cepat dan
+              rapi
             </p>
           </div>
         </div>
@@ -180,12 +187,12 @@ const DocsPage = () => {
         {/* Pengenalan */}
         <Card className="p-6">
           <h2 className="mb-4 text-xl font-semibold">Apa itu Kasirium?</h2>
-          <p className="text-muted-foreground mb-4">
+          <p className="mb-4 text-muted-foreground">
             Kasirium adalah aplikasi Point of Sale (POS) yang dirancang khusus
             untuk UMKM dan usaha kecil. Dengan aplikasi ini, Anda dapat dengan
             mudah mengelola:
           </p>
-          <ul className="text-muted-foreground list-disc space-y-2 pl-6">
+          <ul className="list-disc space-y-2 pl-6 text-muted-foreground">
             <li>Data usaha Anda</li>
             <li>Katalog produk dengan kategori</li>
             <li>Stok dan harga produk</li>
@@ -199,12 +206,12 @@ const DocsPage = () => {
           <div className="space-y-4">
             {quickStart.map((step, index) => (
               <div key={step.title} className="flex gap-4">
-                <div className="bg-primary flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-white">
                   {index + 1}
                 </div>
                 <div>
                   <h3 className="font-medium">{step.title}</h3>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-sm text-muted-foreground">
                     {step.description}
                   </p>
                 </div>
@@ -235,7 +242,7 @@ const DocsPage = () => {
                 {flow.icon}
                 <div>
                   <h3 className="font-medium">{flow.title}</h3>
-                  <ul className="text-muted-foreground mt-2 list-disc space-y-1 pl-5 text-sm">
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                     {flow.points.map((point) => (
                       <li key={point}>{point}</li>
                     ))}
@@ -249,7 +256,7 @@ const DocsPage = () => {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card className="p-6">
             <h2 className="mb-4 text-xl font-semibold">Praktik Terbaik</h2>
-            <ul className="text-muted-foreground list-disc space-y-2 pl-6 text-sm">
+            <ul className="list-disc space-y-2 pl-6 text-sm text-muted-foreground">
               {bestPractices.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -258,10 +265,12 @@ const DocsPage = () => {
 
           <Card className="p-6">
             <div className="mb-4 flex items-center gap-2">
-              <IoAlertCircleOutline className="text-primary text-xl" />
-              <h2 className="text-xl font-semibold">Kesalahan yang Sering Terjadi</h2>
+              <IoAlertCircleOutline className="text-xl text-primary" />
+              <h2 className="text-xl font-semibold">
+                Kesalahan yang Sering Terjadi
+              </h2>
             </div>
-            <ul className="text-muted-foreground list-disc space-y-2 pl-6 text-sm">
+            <ul className="list-disc space-y-2 pl-6 text-sm text-muted-foreground">
               {commonMistakes.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -271,10 +280,11 @@ const DocsPage = () => {
 
         <Card className="p-6">
           <h2 className="mb-3 text-xl font-semibold">Checklist Mingguan</h2>
-          <p className="text-muted-foreground text-sm">
-            Gunakan checklist ini supaya data tetap bersih dan laporan makin akurat.
+          <p className="text-sm text-muted-foreground">
+            Gunakan checklist ini supaya data tetap bersih dan laporan makin
+            akurat.
           </p>
-          <ul className="text-muted-foreground mt-3 list-disc space-y-2 pl-6 text-sm">
+          <ul className="mt-3 list-disc space-y-2 pl-6 text-sm text-muted-foreground">
             <li>Audit stok fisik dan cocokkan dengan sistem.</li>
             <li>Evaluasi 5 produk terlaris dan 5 produk paling lambat.</li>
             <li>Tinjau histori diskon agar margin tetap sehat.</li>
@@ -283,10 +293,10 @@ const DocsPage = () => {
         </Card>
         <Card className="p-6">
           <h2 className="mb-3 text-xl font-semibold">Butuh Bantuan Cepat?</h2>
-          <p className="text-muted-foreground text-sm">
-            Mulai dari menu dokumentasi sesuai masalah Anda: akun, produk, transaksi,
-            atau laporan. Jika ada error, cek riwayat aktivitas terakhir agar proses
-            troubleshooting lebih cepat.
+          <p className="text-sm text-muted-foreground">
+            Mulai dari menu dokumentasi sesuai masalah Anda: akun, produk,
+            transaksi, atau laporan. Jika ada error, cek riwayat aktivitas
+            terakhir agar proses troubleshooting lebih cepat.
           </p>
         </Card>
         <div className="h-2" />
@@ -296,5 +306,3 @@ const DocsPage = () => {
 };
 
 export default DocsPage;
-
-

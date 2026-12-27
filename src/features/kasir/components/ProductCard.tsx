@@ -99,7 +99,7 @@ export const ProductCard = ({
         </div>
 
         <h1 className="text-lg font-semibold md:text-xl">{name}</h1>
-        <p className="text-primary text-sm font-semibold md:text-base">
+        <p className="text-sm font-semibold text-primary md:text-base">
           {formatRupiah(price)}
         </p>
         <p className="text-xs md:text-sm">
@@ -125,10 +125,10 @@ export const ProductCard = ({
               </div>
               <div>
                 <h3 className="font-medium">{name}</h3>
-                <p className="text-primary text-sm font-semibold">
+                <p className="text-sm font-semibold text-primary">
                   {formatRupiah(price)}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {stock} tersedia
                 </p>
               </div>
@@ -151,7 +151,7 @@ export const ProductCard = ({
 
             <div className="flex justify-between">
               <p className="text-sm font-medium">Total</p>
-              <p className="text-primary font-semibold">
+              <p className="font-semibold text-primary">
                 {formatRupiah(price * quantity)}
               </p>
             </div>

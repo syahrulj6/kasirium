@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { KasirDashboardLayout } from "~/components/layout/KasirDashboardLayout";
@@ -44,6 +44,8 @@ const KasirSettingsPage = () => {
       isActive: true,
     },
   });
+
+  const isActive = useWatch({ control: form.control, name: "isActive" });
 
   useEffect(() => {
     if (!kasirData || !id) return;
@@ -90,8 +92,10 @@ const KasirSettingsPage = () => {
     >
       <div className="flex flex-col gap-4 md:gap-6">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold md:text-2xl">Pengaturan Kasir</h1>
-          <p className="text-muted-foreground text-xs md:text-sm">
+          <h1 className="text-xl font-semibold md:text-2xl">
+            Pengaturan Kasir
+          </h1>
+          <p className="text-xs text-muted-foreground md:text-sm">
             Pengaturan ini berlaku khusus untuk kasir yang sedang dipilih.
           </p>
         </div>
@@ -121,7 +125,7 @@ const KasirSettingsPage = () => {
           <Card className="space-y-4 p-6">
             <div>
               <h3 className="text-lg font-semibold">Profil Kasir</h3>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Ubah informasi dasar kasir seperti nama, alamat, dan kontak.
               </p>
             </div>
@@ -169,7 +173,7 @@ const KasirSettingsPage = () => {
           <Card className="space-y-4 p-6">
             <div>
               <h3 className="text-lg font-semibold">Status Operasional</h3>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Nonaktifkan kasir jika sedang tidak digunakan agar tidak muncul
                 dalam daftar kasir aktif.
               </p>
@@ -178,8 +182,8 @@ const KasirSettingsPage = () => {
             <div className="flex items-center justify-between rounded-lg border p-4">
               <div>
                 <p className="font-medium">Kasir Aktif</p>
-                <p className="text-muted-foreground text-sm">
-                  {form.watch("isActive")
+                <p className="text-sm text-muted-foreground">
+                  {isActive
                     ? "Kasir dapat digunakan untuk transaksi."
                     : "Kasir dinonaktifkan sementara."}
                 </p>
@@ -187,20 +191,26 @@ const KasirSettingsPage = () => {
               <Input
                 type="checkbox"
                 className="h-4 w-4"
-                checked={!!form.watch("isActive")}
+                checked={!!isActive}
                 onChange={(e) => form.setValue("isActive", e.target.checked)}
               />
             </div>
 
-            <Button type="button" onClick={onSubmitOperational} disabled={updateKasir.isPending}>
-              {updateKasir.isPending ? "Menyimpan..." : "Simpan Status Operasional"}
+            <Button
+              type="button"
+              onClick={onSubmitOperational}
+              disabled={updateKasir.isPending}
+            >
+              {updateKasir.isPending
+                ? "Menyimpan..."
+                : "Simpan Status Operasional"}
             </Button>
           </Card>
         ) : (
           <Card className="space-y-4 p-6">
             <div>
               <h3 className="text-lg font-semibold">Keamanan Akun</h3>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Pengaturan keamanan akun berlaku di level pengguna (bukan per
                 kasir). Silakan atur keamanan di halaman akun.
               </p>
@@ -220,4 +230,3 @@ const KasirSettingsPage = () => {
 };
 
 export default KasirSettingsPage;
-

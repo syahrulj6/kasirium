@@ -20,12 +20,14 @@ export const useKasirDashboardData = (
   timePeriod: TimePeriod = "30-hari",
   dateRange?: DateRange,
 ) => {
-  const hasCustomDateFilter = !!dateRange?.from;
+  const customFrom = dateRange?.from;
+  const customTo = dateRange?.to;
+  const hasCustomDateFilter = !!customFrom;
 
   const dateRanges = useMemo(() => {
-    if (hasCustomDateFilter && dateRange?.from) {
-      const selectedFrom = startOfDay(dateRange.from);
-      const selectedTo = endOfDay(dateRange.to ?? dateRange.from);
+    if (hasCustomDateFilter && customFrom) {
+      const selectedFrom = startOfDay(customFrom);
+      const selectedTo = endOfDay(customTo ?? customFrom);
 
       return {
         startDate: selectedFrom,
@@ -68,7 +70,7 @@ export const useKasirDashboardData = (
           previousEndDate: undefined,
         };
     }
-  }, [timePeriod, hasCustomDateFilter, dateRange?.from, dateRange?.to]);
+  }, [timePeriod, hasCustomDateFilter, customFrom, customTo]);
 
   const { startDate, endDate, previousStartDate, previousEndDate } = dateRanges;
 
@@ -83,21 +85,22 @@ export const useKasirDashboardData = (
     },
   );
 
-  const { data: previousWarungActivities } = api.kasir.getKasirActivities.useQuery(
-    {
-      warungId,
-      startDate: previousStartDate,
-      endDate: previousEndDate,
-    },
-    {
-      enabled:
-        !!warungId &&
-        !!previousStartDate &&
-        !!previousEndDate &&
-        timePeriod !== "all-time" &&
-        !hasCustomDateFilter,
-    },
-  );
+  const { data: previousWarungActivities } =
+    api.kasir.getKasirActivities.useQuery(
+      {
+        warungId,
+        startDate: previousStartDate,
+        endDate: previousEndDate,
+      },
+      {
+        enabled:
+          !!warungId &&
+          !!previousStartDate &&
+          !!previousEndDate &&
+          timePeriod !== "all-time" &&
+          !hasCustomDateFilter,
+      },
+    );
 
   const { data: metrics } = api.sale.getMetrics.useQuery(
     {
@@ -157,11 +160,14 @@ export const useKasirDashboardData = (
         end: endDate,
       });
 
-      const monthlyCounts = months.reduce<Record<string, number>>((acc, month) => {
-        const monthKey = format(month, "yyyy-MM");
-        acc[monthKey] = 0;
-        return acc;
-      }, {});
+      const monthlyCounts = months.reduce<Record<string, number>>(
+        (acc, month) => {
+          const monthKey = format(month, "yyyy-MM");
+          acc[monthKey] = 0;
+          return acc;
+        },
+        {},
+      );
 
       warungActivities.forEach((activity) => {
         const monthKey = format(new Date(activity.createdAt), "yyyy-MM");
@@ -197,7 +203,9 @@ export const useKasirDashboardData = (
   }, [warungActivities, startDate, endDate, timePeriod]);
 
   const sortedChartData = useMemo(() => {
-    return chartData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return chartData.sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
   }, [chartData]);
 
   const pieChartData = useMemo(() => {
@@ -223,42 +231,56 @@ export const useKasirDashboardData = (
     return {
       revenue: {
         current: metrics?.revenue || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.revenue || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.revenue || 0,
         change: shouldZeroComparison
           ? 0
-          : calculateChange(metrics?.revenue || 0, previousMetrics?.revenue || 0),
+          : calculateChange(
+              metrics?.revenue || 0,
+              previousMetrics?.revenue || 0,
+            ),
       },
       grossSales: {
         current: metrics?.grossSales || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.grossSales || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.grossSales || 0,
         change: shouldZeroComparison
           ? 0
-          : calculateChange(metrics?.grossSales || 0, previousMetrics?.grossSales || 0),
+          : calculateChange(
+              metrics?.grossSales || 0,
+              previousMetrics?.grossSales || 0,
+            ),
       },
       cogs: {
         current: metrics?.cogs || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.cogs || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.cogs || 0,
         change: shouldZeroComparison
           ? 0
           : calculateChange(metrics?.cogs || 0, previousMetrics?.cogs || 0),
       },
       unpaidOrders: {
         current: metrics?.unpaidOrders || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.unpaidOrders || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.unpaidOrders || 0,
         change: shouldZeroComparison
           ? 0
-          : calculateChange(metrics?.unpaidOrders || 0, previousMetrics?.unpaidOrders || 0),
+          : calculateChange(
+              metrics?.unpaidOrders || 0,
+              previousMetrics?.unpaidOrders || 0,
+            ),
       },
       unpaidAmount: {
         current: metrics?.unpaidAmount || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.unpaidAmount || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.unpaidAmount || 0,
         change: shouldZeroComparison
           ? 0
-          : calculateChange(metrics?.unpaidAmount || 0, previousMetrics?.unpaidAmount || 0),
+          : calculateChange(
+              metrics?.unpaidAmount || 0,
+              previousMetrics?.unpaidAmount || 0,
+            ),
       },
       averageOrderValue: {
         current: metrics?.averageOrderValue || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.averageOrderValue || 0),
+        previous: shouldZeroComparison
+          ? 0
+          : previousMetrics?.averageOrderValue || 0,
         change: shouldZeroComparison
           ? 0
           : calculateChange(
@@ -268,17 +290,20 @@ export const useKasirDashboardData = (
       },
       orders: {
         current: metrics?.orders || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.orders || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.orders || 0,
         change: shouldZeroComparison
           ? 0
           : calculateChange(metrics?.orders || 0, previousMetrics?.orders || 0),
       },
       customers: {
         current: metrics?.customers || 0,
-        previous: shouldZeroComparison ? 0 : (previousMetrics?.customers || 0),
+        previous: shouldZeroComparison ? 0 : previousMetrics?.customers || 0,
         change: shouldZeroComparison
           ? 0
-          : calculateChange(metrics?.customers || 0, previousMetrics?.customers || 0),
+          : calculateChange(
+              metrics?.customers || 0,
+              previousMetrics?.customers || 0,
+            ),
       },
     };
   }, [metrics, previousMetrics, calculateChange, shouldZeroComparison]);
@@ -289,7 +314,9 @@ export const useKasirDashboardData = (
     pieChartData,
     warungActivities,
     totalActivities: warungActivities?.length || 0,
-    previousTotalActivities: shouldZeroComparison ? 0 : previousWarungActivities?.length || 0,
+    previousTotalActivities: shouldZeroComparison
+      ? 0
+      : previousWarungActivities?.length || 0,
     activitiesChange: shouldZeroComparison
       ? 0
       : calculateChange(
@@ -301,4 +328,3 @@ export const useKasirDashboardData = (
     timePeriod,
   };
 };
-

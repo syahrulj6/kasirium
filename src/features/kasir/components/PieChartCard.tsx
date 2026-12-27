@@ -13,10 +13,13 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 interface PieChartCardProps {
   data: { name: string; value: number; fill: string }[];
   totalActivities: number;
-  config: Record<string, {
+  config: Record<
+    string,
+    {
       label: string;
       color: string;
-    }>;
+    }
+  >;
   isLoading?: boolean;
   change?: number;
 }

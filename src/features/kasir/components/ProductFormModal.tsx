@@ -75,11 +75,17 @@ export const ProductFormModal = ({
   const [internalOpen, setInternalOpen] = useState(false);
   const modalOpen = isControlled ? (open ?? false) : internalOpen;
 
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [previewImage, setPreviewImage] = useState<string | null>(
-    product?.productPictureUrl ?? null,
-  );
-  const [removeExistingImage, setRemoveExistingImage] = useState(false);
+  const [imageSelection, setImageSelection] = useState<{
+    productKey: string | null;
+    file: File | null;
+    preview: string | null;
+    removeExisting: boolean;
+  }>({
+    productKey: null,
+    file: null,
+    preview: product?.productPictureUrl ?? null,
+    removeExisting: false,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<CreateProductFormSchema>({
@@ -104,6 +110,20 @@ export const ProductFormModal = ({
     }
   };
 
+  const productKey = modalOpen
+    ? `${product?.id ?? "new"}:${product?.productPictureUrl ?? ""}`
+    : null;
+  const selectedImage =
+    imageSelection.productKey === productKey ? imageSelection.file : null;
+  const previewImage =
+    imageSelection.productKey === productKey
+      ? imageSelection.preview
+      : (product?.productPictureUrl ?? null);
+  const removeExistingImage =
+    imageSelection.productKey === productKey
+      ? imageSelection.removeExisting
+      : false;
+
   useEffect(() => {
     if (!modalOpen) {
       return;
@@ -117,9 +137,6 @@ export const ProductFormModal = ({
       minStock: product?.minStock ?? 0,
       categoryId: product?.categoryId ?? "",
     });
-    setSelectedImage(null);
-    setPreviewImage(product?.productPictureUrl ?? null);
-    setRemoveExistingImage(false);
   }, [modalOpen, product, form]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -136,15 +153,22 @@ export const ProductFormModal = ({
       return;
     }
 
-    setSelectedImage(file);
-    setPreviewImage(URL.createObjectURL(file));
-    setRemoveExistingImage(false);
+    setImageSelection({
+      productKey,
+      file,
+      preview: URL.createObjectURL(file),
+      removeExisting: false,
+    });
   };
 
   const handleRemoveImage = () => {
     if (selectedImage) {
-      setSelectedImage(null);
-      setPreviewImage(product?.productPictureUrl ?? null);
+      setImageSelection({
+        productKey,
+        file: null,
+        preview: product?.productPictureUrl ?? null,
+        removeExisting: false,
+      });
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
@@ -152,8 +176,12 @@ export const ProductFormModal = ({
     }
 
     if (previewImage) {
-      setPreviewImage(null);
-      setRemoveExistingImage(true);
+      setImageSelection({
+        productKey,
+        file: null,
+        preview: null,
+        removeExisting: true,
+      });
     }
   };
 

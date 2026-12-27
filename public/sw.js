@@ -2,7 +2,7 @@
 /* eslint-disable no-restricted-globals */
 
 const CACHE_NAME = "warungku-cache-v1";
-const ASSETS_TO_CACHE = ["/", "/manifest.json", "/styles/globals.css"];
+const ASSETS_TO_CACHE = ["/", "/manifest.json"];
 const sw = /** @type {ServiceWorkerGlobalScope} */ (
   /** @type {unknown} */ (self)
 );

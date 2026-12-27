@@ -47,12 +47,12 @@ export const AlertCard = ({
             <h2 className="text-sm font-semibold md:text-base">
               Order {receiptNo}
             </h2>
-            <p className="text-muted-foreground text-xs md:text-sm">
+            <p className="text-xs text-muted-foreground md:text-sm">
               {isPaid ? "has been paid successfully" : "unpaid"}
             </p>
             <button
               onClick={() => setOpenDetail(!openDetail)}
-              className="text-muted-foreground flex w-fit items-center gap-2 text-sm hover:text-current md:text-base"
+              className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-current md:text-base"
             >
               See Detail{" "}
               <ChevronDown
@@ -62,14 +62,14 @@ export const AlertCard = ({
           </div>
         </div>
         <div className="flex gap-2 md:flex-col">
-          <p className="text-muted-foreground text-xs md:text-sm">
+          <p className="text-xs text-muted-foreground md:text-sm">
             {createdAt.toLocaleDateString()} at {createdAt.toLocaleTimeString()}
           </p>
           <div className="flex items-center gap-2">
             <p className="text-sm font-semibold md:text-base">
               {formatRupiah(totalAmount)}
             </p>
-            <div className="bg-muted-foreground/10 rounded p-2 text-xs md:text-sm">
+            <div className="rounded bg-muted-foreground/10 p-2 text-xs md:text-sm">
               {paymentMethod}
             </div>
           </div>

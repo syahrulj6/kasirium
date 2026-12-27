@@ -14,15 +14,10 @@ import { api } from "~/utils/api";
 export default function ShiftManagementPage() {
   const { data: warungs, isLoading: warungsLoading } =
     api.kasir.getKasir.useQuery();
-  const [selectedWarung, setSelectedWarung] = React.useState<
+  const [selectedWarungState, setSelectedWarung] = React.useState<
     string | undefined
   >(undefined);
-
-  React.useEffect(() => {
-    if (warungs?.length && !selectedWarung) {
-      setSelectedWarung(warungs[0]?.id);
-    }
-  }, [warungs, selectedWarung]);
+  const selectedWarung = selectedWarungState ?? warungs?.[0]?.id;
 
   const openShift = api.shift.openShift.useMutation();
   const closeShift = api.shift.closeShift.useMutation();
@@ -67,14 +62,14 @@ export default function ShiftManagementPage() {
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
               Shift Management
             </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
+            <p className="mt-1 text-sm text-muted-foreground">
               Open and close shifts for your kasir. Cashiers and staff can open
               shifts, managers can monitor all recent shifts.
             </p>
           </div>
-          <Card className="bg-card/70 border-border/80">
+          <Card className="border-border/80 bg-card/70">
             <CardContent className="p-4">
-              <div className="text-muted-foreground text-xs uppercase">
+              <div className="text-xs text-muted-foreground uppercase">
                 Active Kasir
               </div>
               <div className="mt-1 text-lg font-semibold">
@@ -86,28 +81,28 @@ export default function ShiftManagementPage() {
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <section className="xl:col-span-8">
-            <Card className="bg-card/80 border-border/80">
+            <Card className="border-border/80 bg-card/80">
               <CardHeader>
                 <CardTitle>Recent Shifts</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
                   {shifts?.length === 0 && (
-                    <div className="text-muted-foreground text-sm">
+                    <div className="text-sm text-muted-foreground">
                       No recent shifts
                     </div>
                   )}
                   {shifts?.map((s: any) => (
                     <div
                       key={s.id}
-                      className="bg-background/60 border-border/70 flex flex-col gap-3 rounded-lg border p-3 md:flex-row md:items-center md:justify-between"
+                      className="flex flex-col gap-3 rounded-lg border border-border/70 bg-background/60 p-3 md:flex-row md:items-center md:justify-between"
                     >
                       <div>
                         <div className="font-medium">User: {s.userId}</div>
-                        <div className="text-muted-foreground text-sm">
+                        <div className="text-sm text-muted-foreground">
                           Start: {new Date(s.startTime).toLocaleString()}
                         </div>
-                        <div className="text-muted-foreground text-sm">
+                        <div className="text-sm text-muted-foreground">
                           End:{" "}
                           {s.endTime
                             ? new Date(s.endTime).toLocaleString()
@@ -125,7 +120,7 @@ export default function ShiftManagementPage() {
           </section>
 
           <aside className="xl:col-span-4">
-            <Card className="bg-card/80 border-border/80 xl:sticky xl:top-6">
+            <Card className="border-border/80 bg-card/80 xl:sticky xl:top-6">
               <CardHeader>
                 <CardTitle>Manage Shift</CardTitle>
               </CardHeader>
@@ -139,7 +134,7 @@ export default function ShiftManagementPage() {
                     onValueChange={setSelectedWarung}
                     disabled={warungsLoading || !warungs?.length}
                   >
-                    <SelectTrigger className="bg-background w-full">
+                    <SelectTrigger className="w-full bg-background">
                       <SelectValue placeholder="Select kasir" />
                     </SelectTrigger>
                     <SelectContent>

@@ -33,7 +33,7 @@ export const ProductActions = ({
           {productPictureUrl ? (
             <AvatarImage src={productPictureUrl} className="object-cover" />
           ) : (
-              <div className="flex size-full items-center justify-center bg-gray-100">
+            <div className="flex size-full items-center justify-center bg-gray-100">
               <ImageIcon className="size-8 text-gray-400" />
             </div>
           )}

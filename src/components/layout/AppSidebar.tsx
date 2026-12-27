@@ -28,7 +28,7 @@ export const AppSidebar = ({ menuItems }: SidebarProps) => {
   );
 
   return (
-    <aside className="bg-background flex h-screen w-full flex-col border-r lg:w-56">
+    <aside className="flex h-screen w-full flex-col border-r bg-background lg:w-56">
       {/* Main Menu */}
       <nav className="flex flex-1 flex-col overflow-y-auto">
         <p className="h-14 border-b-1 px-4 py-4 font-semibold text-current md:px-6">
@@ -36,7 +36,7 @@ export const AppSidebar = ({ menuItems }: SidebarProps) => {
         </p>
         {Object.entries(groupedMenuItems).map(([category, items]) => (
           <div key={category} className="border-b-1 py-5">
-            <h3 className="text-muted-foreground mb-3 px-4 text-xs font-semibold uppercase md:px-6">
+            <h3 className="mb-3 px-4 text-xs font-semibold text-muted-foreground uppercase md:px-6">
               {category}
             </h3>
             <div className="flex flex-col gap-2 px-4 md:px-6">
@@ -88,5 +88,3 @@ const SidebarItem = ({
     <button className="w-full">{content}</button>
   );
 };
-
-

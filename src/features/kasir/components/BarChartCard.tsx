@@ -16,10 +16,13 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 
 interface BarChartCardProps {
   data: { date: string; count: number }[];
-  config: Record<string, {
+  config: Record<
+    string,
+    {
       label: string;
       color: string;
-    }>;
+    }
+  >;
   isLoading?: boolean;
   timePeriod?: string;
 }
@@ -91,7 +94,7 @@ export const BarChartCard = ({
           Aktivitas Anda selama {timePeriod} terakhir{" "}
           <TrendingUp className="h-3 w-3 md:h-4 md:w-4" />
         </div>
-        <div className="text-muted-foreground leading-none">
+        <div className="leading-none text-muted-foreground">
           Menampilkan total aktivitas untuk {timePeriod} terakhir
         </div>
       </CardFooter>

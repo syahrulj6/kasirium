@@ -37,14 +37,11 @@ export const KasirCard = ({ Kasir }: KasirCardProps) => {
           </span>
         </div>
         <div className="mt-2 flex w-full justify-between">
-          <div className="text-muted-foreground text-sm">{Kasir.address}</div>
+          <div className="text-sm text-muted-foreground">{Kasir.address}</div>
 
-          <MdArrowForwardIos className="text-muted-foreground mr-2 text-sm transition-all group-hover:mr-0 group-hover:text-lg group-hover:text-current" />
+          <MdArrowForwardIos className="mr-2 text-sm text-muted-foreground transition-all group-hover:mr-0 group-hover:text-lg group-hover:text-current" />
         </div>
       </Card>
     </Link>
   );
 };
-
-
-

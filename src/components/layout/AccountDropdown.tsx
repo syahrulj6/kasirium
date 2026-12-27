@@ -12,22 +12,18 @@ import {
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { api } from "~/utils/api";
 import { useSession } from "~/hooks/useSession";
+import { useIsClient } from "~/hooks/useIsClient";
 import { useTheme } from "next-themes";
 import { Moon, Sun, Monitor } from "lucide-react";
 
 const AccountDropdown = () => {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const { handleSignOut } = useSession();
 
   const { data } = api.profile.getProfile.useQuery();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   if (!mounted) {
     return (
@@ -47,7 +43,7 @@ const AccountDropdown = () => {
       <DropdownMenuContent className="w-56">
         <div className="mx-2 my-2">
           <p className="font-semibold">{data?.username}</p>
-          <span className="text-muted-foreground text-sm">{data?.email}</span>
+          <span className="text-sm text-muted-foreground">{data?.email}</span>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

@@ -29,7 +29,7 @@ const AlertPage = () => {
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold">Peringatan Stok Rendah</h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Total: {lowStockProducts?.length ?? 0} produk
           </p>
         </div>
@@ -65,5 +65,3 @@ const AlertPage = () => {
 };
 
 export default AlertPage;
-
-

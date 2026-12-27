@@ -102,7 +102,7 @@ const AccountProfilePage = () => {
       <div className="space-y-4 p-4 md:space-y-6 md:p-6">
         <div className="flex flex-col gap-1 md:gap-2">
           <h1 className="text-xl font-semibold md:text-2xl">Preferensi Akun</h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Kelola profil dan keamanan akun Anda agar data tetap aman dan mudah
             digunakan setiap hari.
           </p>
@@ -167,12 +167,12 @@ const AccountProfilePage = () => {
           <CardContent>
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-1 items-center gap-3">
-                <div className="bg-muted-foreground/20 rounded-full p-2">
+                <div className="rounded-full bg-muted-foreground/20 p-2">
                   <MdOutlineEmail className="text-2xl" />
                 </div>
                 <div className="flex flex-1 flex-col gap-1">
                   <p>Email</p>
-                  <div className="text-muted-foreground flex flex-col text-sm sm:flex-row sm:items-center md:gap-1">
+                  <div className="flex flex-col text-sm text-muted-foreground sm:flex-row sm:items-center md:gap-1">
                     <span className="flex items-center sm:gap-1">
                       {getProfileData?.username} <GoDotFill className="" />
                     </span>

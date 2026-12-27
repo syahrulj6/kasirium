@@ -31,11 +31,14 @@ export const CreateProductFormInner = () => {
     id: string;
     name: string;
   } | null>(null);
-  const { data: categories, isLoading, refetch: refetchCategories } =
-    api.category.getAllCategory.useQuery(
-      { warungId: id as string },
-      { enabled: !!id },
-    );
+  const {
+    data: categories,
+    isLoading,
+    refetch: refetchCategories,
+  } = api.category.getAllCategory.useQuery(
+    { warungId: id as string },
+    { enabled: !!id },
+  );
   const { mutateAsync: createCategory, isPending: isCreatingCategory } =
     api.category.createCategory.useMutation();
 

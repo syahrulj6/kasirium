@@ -8,7 +8,9 @@ import {
   NotebookText,
 } from "lucide-react";
 import { useRouter } from "next/router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useIsClient } from "~/hooks/useIsClient";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { ReportSidebar } from "./ReportSidebar";
 import {
   Sheet,
@@ -67,21 +69,10 @@ export const ReportLayout = ({ children }: ReportLayoutProps) => {
   const router = useRouter();
   const { id } = router.query;
   const [isReportSidebarOpen, setIsReportSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    setIsReportSidebarOpen(!isMobile);
-  }, [isMobile]);
+  const isClient = useIsClient();
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const showMobile = isClient && isMobile;
+  const showDesktop = isClient && !isMobile;
 
   const enhancedMenuItems = menuItems.map((item) => {
     const isActive =
@@ -101,14 +92,14 @@ export const ReportLayout = ({ children }: ReportLayoutProps) => {
   return (
     <div className="flex flex-1">
       {/* Report Sidebar (Desktop) */}
-      {!isMobile && (
+      {showDesktop && (
         <div className="fixed top-0 left-40 z-20 h-screen w-52 border-r">
           <ReportSidebar menuItems={enhancedMenuItems} />
         </div>
       )}
 
       {/* Mobile Report Sidebar Toggle */}
-      {isMobile && (
+      {showMobile && (
         <div className="fixed top-4 left-16 z-40 md:hidden">
           <Sheet
             open={isReportSidebarOpen}
@@ -139,11 +130,9 @@ export const ReportLayout = ({ children }: ReportLayoutProps) => {
       )}
 
       {/* Main Content */}
-      <main className={`flex-1 overflow-auto ${!isMobile ? "ml-52" : ""}`}>
+      <main className={`flex-1 overflow-auto ${showDesktop ? "ml-52" : ""}`}>
         <div className="flex flex-col p-2">{children}</div>
       </main>
     </div>
   );
 };
-
-

@@ -8,14 +8,9 @@ export const authFormSchema = z.object({
 
 export type AuthFormSchema = z.infer<typeof authFormSchema>;
 
-// export const resetPasswordSchema = z
-//   .object({
-//     password: passwordSchema,
-//     confirmPassword: passwordSchema,
-//   })
-//   .refine((data) => data.password === data.confirmPassword, {
-//     message: "Passwords do not match",
-//     path: ["confirmPassword"],
-//   });
+export const loginFormSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Password wajib diisi"),
+});
 
-// export type ResetPasswordSchema = z.infer<typeof resetPasswordSchema>;
+export type LoginFormSchema = z.infer<typeof loginFormSchema>;

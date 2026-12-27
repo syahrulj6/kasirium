@@ -15,7 +15,7 @@ type SidebarProps = {
 
 export const ReportSidebar = ({ menuItems }: SidebarProps) => {
   return (
-    <aside className="bg-background flex h-full w-full flex-col py-6 md:mt-20">
+    <aside className="flex h-full w-full flex-col bg-background py-6 md:mt-20">
       {/* Report Menu Items */}
       <nav className="flex flex-1 flex-col space-y-4 px-2">
         {menuItems.map((item) => (
@@ -44,7 +44,7 @@ const SidebarItem = ({ label, active, icon, href }: SidebarItemProps) => {
     <Link href={href} className="w-full">
       <div
         className={cn(
-          "hover:bg-primary hover:text-background flex w-full items-center gap-3 rounded-lg px-3 py-2 transition",
+          "flex w-full items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-primary hover:text-background",
           active ? "bg-primary text-background" : "text-muted-foreground",
         )}
       >

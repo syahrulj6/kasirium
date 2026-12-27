@@ -12,6 +12,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 
 import { db } from "~/server/db";
+import { logger } from "~/server/logger";
 import { readSessionUserId } from "~/lib/auth/server";
 import { type User } from "@prisma/client";
 import type { WarungStaffRole } from "@prisma/client";
@@ -117,19 +118,19 @@ export const createTRPCRouter = t.router;
  * You can remove this if you don't like it, but it can help catch unwanted waterfalls by simulating
  * network latency that would occur in production but not in local development.
  */
-const timingMiddleware = t.middleware(async ({ next, path }) => {
+const timingMiddleware = t.middleware(async ({ next, path, type }) => {
   const start = Date.now();
-
-  if (t._config.isDev) {
-    // artificial delay in dev
-    const waitMs = Math.floor(Math.random() * 400) + 100;
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-  }
-
   const result = await next();
+  const durationMs = Date.now() - start;
 
-  const end = Date.now();
-  console.log(`[TRPC] ${path} took ${end - start}ms to execute`);
+  if (result.ok) {
+    logger.debug({ path, type, durationMs }, "tRPC procedure completed");
+  } else {
+    logger.warn(
+      { path, type, durationMs, error: result.error.message },
+      "tRPC procedure failed",
+    );
+  }
 
   return result;
 });
@@ -184,22 +185,30 @@ export const publicProcedure = t.procedure
 
 export const privateProcedure = t.procedure
   .use(rateLimitMiddleware)
-  .use(authMiddleware);
+  .use(authMiddleware)
+  .use(timingMiddleware);
 
 /**
  * Role-based procedure factory. Use like: `export const managerProcedure = roleProcedure('MANAGER');`
  */
 export const roleProcedure = (role: WarungStaffRole) =>
-  t.procedure.use(async ({ ctx, next }) => {
-    if (!ctx.user) throw new TRPCError({ code: "UNAUTHORIZED" });
+  t.procedure
+    .use(rateLimitMiddleware)
+    .use(authMiddleware)
+    .use(timingMiddleware)
+    .use(async ({ ctx, next }) => {
+      if (!ctx.user) throw new TRPCError({ code: "UNAUTHORIZED" });
 
-    const hasRole = await ctx.db.warungStaff.findFirst({
-      where: { userId: ctx.user.id, role },
+      const hasRole = await ctx.db.warungStaff.findFirst({
+        where: { userId: ctx.user.id, role },
+      });
+
+      if (!hasRole) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Insufficient role",
+        });
+      }
+
+      return await next();
     });
-
-    if (!hasRole) {
-      throw new TRPCError({ code: "FORBIDDEN", message: "Insufficient role" });
-    }
-
-    return await next();
-  });

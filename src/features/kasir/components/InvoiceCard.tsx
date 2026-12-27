@@ -46,14 +46,20 @@ const paymentLabel: Record<string, string> = {
 };
 
 export const InvoiceCard = ({ invoice, Kasir }: InvoiceCardProps) => {
-  const subtotalAfterDiscount = Math.max(0, invoice.totalAmount - (invoice.tax || 0));
-  const subtotalBeforeDiscount = subtotalAfterDiscount + (invoice.discount || 0);
+  const subtotalAfterDiscount = Math.max(
+    0,
+    invoice.totalAmount - (invoice.tax || 0),
+  );
+  const subtotalBeforeDiscount =
+    subtotalAfterDiscount + (invoice.discount || 0);
 
   return (
     <div id={`invoice-${invoice.receiptNo}`} className="space-y-4 text-sm">
       <div className="border-b pb-3 text-center">
         <h2 className="text-lg font-bold">{Kasir.name}</h2>
-        {Kasir.address && <p className="text-muted-foreground">{Kasir.address}</p>}
+        {Kasir.address && (
+          <p className="text-muted-foreground">{Kasir.address}</p>
+        )}
         {Kasir.phone && <p className="text-muted-foreground">{Kasir.phone}</p>}
       </div>
 
@@ -72,7 +78,9 @@ export const InvoiceCard = ({ invoice, Kasir }: InvoiceCardProps) => {
         </div>
         <div className="flex justify-between">
           <span>Pembayaran</span>
-          <span>{paymentLabel[invoice.paymentType] || invoice.paymentType}</span>
+          <span>
+            {paymentLabel[invoice.paymentType] || invoice.paymentType}
+          </span>
         </div>
         <div className="flex justify-between">
           <span>Status</span>
@@ -85,11 +93,13 @@ export const InvoiceCard = ({ invoice, Kasir }: InvoiceCardProps) => {
           <div key={item.id} className="flex items-start justify-between gap-3">
             <div>
               <p className="font-medium">{item.product.name}</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {item.quantity} x {formatRupiah(item.price)}
               </p>
             </div>
-            <p className="font-medium">{formatRupiah(item.quantity * item.price)}</p>
+            <p className="font-medium">
+              {formatRupiah(item.quantity * item.price)}
+            </p>
           </div>
         ))}
       </div>
@@ -116,16 +126,15 @@ export const InvoiceCard = ({ invoice, Kasir }: InvoiceCardProps) => {
           <span>{formatRupiah(invoice.totalAmount)}</span>
         </div>
         {invoice.notes && (
-          <div className="text-muted-foreground pt-2 text-xs">
+          <div className="pt-2 text-xs text-muted-foreground">
             <span className="font-medium">Catatan:</span> {invoice.notes}
           </div>
         )}
       </div>
 
-      <p className="text-muted-foreground pt-2 text-center text-xs">
+      <p className="pt-2 text-center text-xs text-muted-foreground">
         Terima kasih sudah berbelanja
       </p>
     </div>
   );
 };
-

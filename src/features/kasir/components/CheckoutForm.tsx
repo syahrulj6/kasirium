@@ -103,7 +103,9 @@ export const CheckoutForm = () => {
   const roundMoney = (value: number) => Math.round(value * 100) / 100;
   const discountAmount = roundMoney((subTotal * discountPercent) / 100);
   const netAfterDiscount = Math.max(0, subTotal - discountAmount);
-  const taxAmount = applyTax ? roundMoney((netAfterDiscount * taxPercent) / 100) : 0;
+  const taxAmount = applyTax
+    ? roundMoney((netAfterDiscount * taxPercent) / 100)
+    : 0;
   const grandTotal = roundMoney(netAfterDiscount + taxAmount);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -227,7 +229,10 @@ export const CheckoutForm = () => {
                       id="customerPhone"
                       value={newCustomer.phone}
                       onChange={(e) =>
-                        setNewCustomer({ ...newCustomer, phone: e.target.value })
+                        setNewCustomer({
+                          ...newCustomer,
+                          phone: e.target.value,
+                        })
                       }
                       placeholder="Nomor telepon"
                     />
@@ -239,7 +244,10 @@ export const CheckoutForm = () => {
                       type="email"
                       value={newCustomer.email}
                       onChange={(e) =>
-                        setNewCustomer({ ...newCustomer, email: e.target.value })
+                        setNewCustomer({
+                          ...newCustomer,
+                          email: e.target.value,
+                        })
                       }
                       placeholder="Alamat email"
                     />
@@ -329,7 +337,7 @@ export const CheckoutForm = () => {
           <div className="flex items-center justify-between rounded-md border p-3">
             <div>
               <p className="font-medium">Terapkan PPN</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 Perhitungan: PPN = tarif x DPP (setelah diskon)
               </p>
             </div>
@@ -367,7 +375,8 @@ export const CheckoutForm = () => {
             <div className="flex justify-between">
               <span>Diskon:</span>
               <span>
-                - Rp{discountAmount.toLocaleString("id-ID")} ({discountPercent.toLocaleString("id-ID")}%)
+                - Rp{discountAmount.toLocaleString("id-ID")} (
+                {discountPercent.toLocaleString("id-ID")}%)
               </span>
             </div>
             <div className="flex justify-between">
@@ -375,7 +384,10 @@ export const CheckoutForm = () => {
               <span>Rp{netAfterDiscount.toLocaleString("id-ID")}</span>
             </div>
             <div className="flex justify-between">
-              <span>PPN{applyTax ? ` (${taxPercent.toLocaleString("id-ID")}%)` : ""}:</span>
+              <span>
+                PPN{applyTax ? ` (${taxPercent.toLocaleString("id-ID")}%)` : ""}
+                :
+              </span>
               <span>Rp{taxAmount.toLocaleString("id-ID")}</span>
             </div>
             <div className="flex justify-between border-t pt-1 font-semibold">
@@ -409,7 +421,11 @@ export const CheckoutForm = () => {
                 <InvoiceCard invoice={createdSale} Kasir={Kasir} />
               </div>
               <div className="flex gap-2">
-                <Button type="button" className="w-full" onClick={handlePrintInvoice}>
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={handlePrintInvoice}
+                >
                   Cetak Invoice
                 </Button>
                 <Button
@@ -432,6 +448,3 @@ export const CheckoutForm = () => {
     </>
   );
 };
-
-
-

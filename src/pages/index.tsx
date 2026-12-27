@@ -91,15 +91,15 @@ export default function Home() {
         padded
         className="relative mt-20 mb-8 flex min-h-[calc(100vh-144px)] w-full flex-col items-start justify-center gap-6 py-10 md:mt-20 md:mb-0 md:gap-8 lg:!max-w-screen-xl lg:pr-20 lg:pl-6 xl:pl-0"
       >
-        <div className="animate-float-gentle from-primary/20 to-chart-4/20 absolute -top-16 -left-20 h-64 w-64 rounded-full bg-gradient-to-br blur-3xl" />
+        <div className="animate-float-gentle absolute -top-16 -left-20 h-64 w-64 rounded-full bg-gradient-to-br from-primary/20 to-chart-4/20 blur-3xl" />
         <div
-          className="animate-float-gentle from-chart-2/20 to-primary/20 absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-gradient-to-tl blur-3xl"
+          className="animate-float-gentle absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-gradient-to-tl from-chart-2/20 to-primary/20 blur-3xl"
           style={{ animationDelay: "0.9s" }}
         />
 
         <div className="relative w-full max-w-6xl">
           <div
-            className="animate-reveal-up bg-primary/10 text-primary mb-6 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
+            className="animate-reveal-up mb-6 inline-flex items-center gap-2 rounded-full border bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
             style={{ animationDelay: "0.1s" }}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -115,7 +115,7 @@ export default function Home() {
                 <span className="text-primary">rapi, dan profitable.</span>
               </h1>
               <p
-                className="text-muted-foreground animate-reveal-up mt-5 max-w-xl text-sm tracking-tight md:text-base"
+                className="animate-reveal-up mt-5 max-w-xl text-sm tracking-tight text-muted-foreground md:text-base"
                 style={{ animationDelay: "0.3s" }}
               >
                 Dari input produk sampai laporan harian, Kasirium bantu
@@ -137,26 +137,26 @@ export default function Home() {
             </div>
 
             <div
-              className="animate-reveal-up bg-background/70 border-primary/20 relative rounded-2xl border p-5 shadow-lg backdrop-blur"
+              className="animate-reveal-up relative rounded-2xl border border-primary/20 bg-background/70 p-5 shadow-lg backdrop-blur"
               style={{ animationDelay: "0.45s" }}
             >
               <div className="mb-4 flex items-center justify-between">
                 <p className="text-sm font-medium">Ringkasan Hari Ini</p>
-                <span className="bg-primary/10 text-primary rounded-full px-2 py-1 text-xs">
+                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
                   Live
                 </span>
               </div>
               <div className="space-y-3">
-                <div className="bg-muted rounded-lg p-3">
-                  <p className="text-muted-foreground text-xs">Omzet</p>
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="text-xs text-muted-foreground">Omzet</p>
                   <p className="text-xl font-semibold">Rp 3.450.000</p>
                 </div>
-                <div className="bg-muted rounded-lg p-3">
-                  <p className="text-muted-foreground text-xs">Transaksi</p>
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="text-xs text-muted-foreground">Transaksi</p>
                   <p className="text-xl font-semibold">47 Pesanan</p>
                 </div>
-                <div className="bg-muted rounded-lg p-3">
-                  <p className="text-muted-foreground text-xs">
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="text-xs text-muted-foreground">
                     Produk Terlaris
                   </p>
                   <p className="text-xl font-semibold">Es Kopi Gula Aren</p>
@@ -170,7 +170,7 @@ export default function Home() {
       <SectionContainer id="features" padded className="py-16 md:py-20">
         <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Fitur</h2>
-          <p className="text-muted-foreground mt-2 text-sm md:text-base">
+          <p className="mt-2 text-sm text-muted-foreground md:text-base">
             Semua yang dibutuhkan untuk operasional kasir harian.
           </p>
         </div>
@@ -178,17 +178,17 @@ export default function Home() {
           {fiturItems.map((fitur, idx) => (
             <Card
               key={fitur.title}
-              className="animate-reveal-up group hover:border-primary/30 hover:bg-primary/5 transition-all duration-300"
+              className="animate-reveal-up group transition-all duration-300 hover:border-primary/30 hover:bg-primary/5"
               style={{ animationDelay: `${idx * 0.12}s` }}
             >
               <CardHeader>
-                <div className="bg-primary/10 text-primary mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg">
+                <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   {fitur.icon}
                 </div>
                 <CardTitle>{fitur.title}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {fitur.description}
                 </p>
               </CardContent>
@@ -200,7 +200,7 @@ export default function Home() {
       <SectionContainer id="how-it-works" padded className="py-16 md:py-20">
         <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Cara Kerja</h2>
-          <p className="text-muted-foreground mt-2 text-sm md:text-base">
+          <p className="mt-2 text-sm text-muted-foreground md:text-base">
             Mulai dari setup sampai laporan dalam 4 langkah.
           </p>
         </div>
@@ -211,14 +211,14 @@ export default function Home() {
               className="animate-reveal-up relative overflow-hidden"
               style={{ animationDelay: `${idx * 0.1}s` }}
             >
-              <div className="bg-primary/10 text-primary absolute -top-4 -right-4 flex h-16 w-16 items-end justify-start rounded-bl-3xl pb-2 pl-2 text-lg font-semibold">
+              <div className="absolute -top-4 -right-4 flex h-16 w-16 items-end justify-start rounded-bl-3xl bg-primary/10 pb-2 pl-2 text-lg font-semibold text-primary">
                 {idx + 1}
               </div>
               <CardHeader>
                 <CardTitle>{step.title}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {step.description}
                 </p>
               </CardContent>
@@ -230,7 +230,7 @@ export default function Home() {
       <SectionContainer id="pricing" padded className="py-16 md:py-20">
         <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Harga</h2>
-          <p className="text-muted-foreground mt-2 text-sm md:text-base">
+          <p className="mt-2 text-sm text-muted-foreground md:text-base">
             Pilih paket yang sesuai dengan skala usaha Anda.
           </p>
         </div>
@@ -241,12 +241,12 @@ export default function Home() {
               className={cn(
                 "animate-reveal-up flex flex-col",
                 plan.highlighted &&
-                  "border-primary relative border-2 shadow-lg",
+                  "relative border-2 border-primary shadow-lg",
               )}
               style={{ animationDelay: `${idx * 0.12}s` }}
             >
               {plan.highlighted && (
-                <div className="bg-primary text-primary-foreground absolute top-3 right-3 rounded-full px-3 py-1 text-xs font-semibold">
+                <div className="absolute top-3 right-3 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
                   Paling Populer
                 </div>
               )}
@@ -256,15 +256,15 @@ export default function Home() {
               <CardContent className="flex flex-1 flex-col gap-4">
                 <div>
                   <p className="text-2xl font-bold">{plan.price}</p>
-                  <p className="text-muted-foreground text-sm">{plan.period}</p>
+                  <p className="text-sm text-muted-foreground">{plan.period}</p>
                 </div>
-                <ul className="text-muted-foreground space-y-1 text-sm">
+                <ul className="space-y-1 text-sm text-muted-foreground">
                   {plan.points.map((point) => (
                     <li
                       key={point}
                       className="flex list-none items-center gap-2 pl-0"
                     >
-                      <BadgeCheck className="text-primary h-4 w-4 flex-shrink-0" />
+                      <BadgeCheck className="h-4 w-4 flex-shrink-0 text-primary" />
                       <span>{point}</span>
                     </li>
                   ))}

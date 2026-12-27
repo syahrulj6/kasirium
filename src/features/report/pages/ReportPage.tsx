@@ -166,9 +166,7 @@ const ReportPage = () => {
                     </td>
                   </tr>
                   <tr>
-                    <td className="max-w-[100px] truncate px-4 py-2">
-                      COGS
-                    </td>
+                    <td className="max-w-[100px] truncate px-4 py-2">COGS</td>
                     <td className="max-w-[100px] truncate px-4 py-2">
                       Rp{cogs?.current.toLocaleString("id-ID") || "0"}
                     </td>
@@ -286,6 +284,3 @@ const ReportPage = () => {
 };
 
 export default ReportPage;
-
-
-
