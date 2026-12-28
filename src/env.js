@@ -8,14 +8,16 @@ export const env = createEnv({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    AUTH_SECRET: z.string().min(1).default("warungku-local-auth-secret"),
-    BETTER_AUTH_SECRET: z.string().min(32).optional(),
-    BETTER_AUTH_URL: z.string().url().optional(),
-    DATABASE_URL: z.string().url(),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(32)
+      .default("kasirium-local-better-auth-secret-change-me"),
+    BETTER_AUTH_URL: z.url().default("http://localhost:4000"),
+    DATABASE_URL: z.url(),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
-    SENTRY_DSN: z.string().url().optional(),
+    SENTRY_DSN: z.url().optional(),
     SMTP_HOST: optionalString,
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_SECURE: z.stringbool().default(false),
@@ -35,13 +37,12 @@ export const env = createEnv({
     BILLING_MANUAL_INSTRUCTIONS: optionalString,
   },
   client: {
-    NEXT_PUBLIC_BASE_URL: z.string().url(),
+    NEXT_PUBLIC_BASE_URL: z.url(),
     NEXT_PUBLIC_GA_ID: optionalString,
-    NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
+    NEXT_PUBLIC_SENTRY_DSN: z.url().optional(),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
-    AUTH_SECRET: process.env.AUTH_SECRET,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     DATABASE_URL: process.env.DATABASE_URL,

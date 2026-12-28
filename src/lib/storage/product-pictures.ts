@@ -40,7 +40,7 @@ async function ensureUploadDirectory() {
 
 export async function saveProductPicture(imageBase64: string, userId: string) {
   if (configureCloudinary()) {
-    const publicId = `warungku/product-pictures/product-${userId}-${Date.now()}-${crypto.randomUUID()}`;
+    const publicId = `kasirium/product-pictures/product-${userId}-${Date.now()}-${crypto.randomUUID()}`;
     const uploadResult = await cloudinary.uploader.upload(
       `data:image/jpeg;base64,${imageBase64}`,
       {

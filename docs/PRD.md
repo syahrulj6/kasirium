@@ -1,15 +1,15 @@
-# Product Requirements Document (PRD) — WarungKu POS
+# Product Requirements Document (PRD) — Kasirium POS
 
 **Version:** 2.0
 **Status:** Draft for implementation
-**Product:** WarungKu (Kasirium) — Point of Sale untuk UMKM hingga menengah
+**Product:** Kasirium — Point of Sale untuk UMKM hingga menengah
 **Platform:** Web (Next.js App Router), responsive untuk desktop, tablet, dan mobile kasir
 
 ---
 
 ## 1. Ringkasan Produk
 
-WarungKu adalah aplikasi Point of Sale (POS) multi-tenant dan multi-outlet untuk usaha ritel, warung, kafe, dan toko kelontong. Produk mencakup katalog produk, inventori berbasis ledger stok, kasir, shift, pembayaran tunai/non-tunai/hutang, pelanggan dan piutang, laporan, manajemen staf berbasis RBAC, serta langganan berbayar (billing).
+Kasirium adalah aplikasi Point of Sale (POS) multi-tenant dan multi-outlet untuk usaha ritel, warung, kafe, dan toko kelontong. Produk mencakup katalog produk, inventori berbasis ledger stok, kasir, shift, pembayaran tunai/non-tunai/hutang, pelanggan dan piutang, laporan, manajemen staf berbasis RBAC, serta langganan berbayar (billing).
 
 Refactor v2 mengganti schema dan alur lama menjadi standar berikut:
 

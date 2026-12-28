@@ -1,5 +1,5 @@
 {
-  "name": "warungku",
+  "name": "kasirium",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:seed": "node prisma/seed.js",
+    "db:seed": "tsx prisma/seed.ts",
     "db:backup": "sh scripts/backup_db.sh",
     "dev": "next dev -p 4000",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,md,mdx,json,css}\" --cache",

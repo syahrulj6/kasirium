@@ -1,4 +1,4 @@
-# Alur Bisnis POS — WarungKu v2
+# Alur Bisnis POS — Kasirium v2
 
 Dokumen ini merinci alur operasional yang menjadi acuan implementasi service dan UI. Semua aturan di bawah ditegakkan di server.
 

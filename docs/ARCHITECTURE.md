@@ -1,4 +1,4 @@
-# Arsitektur — WarungKu POS v2
+# Arsitektur — Kasirium POS v2
 
 Dokumen ini mendampingi `docs/PRD.md` dan menjelaskan keputusan teknis implementasi refactor.
 
@@ -150,14 +150,14 @@ Struktur lama (`src/pages`, `src/features`, `src/server/api/routers`) dipensiunk
 
 ## 5. Autentikasi & Session
 
-- Tabel `t_session`: `id`, `user_id`, `token_hash` (SHA-256 dari token acak 32 byte), `expires_at`, `revoked_at`, `ip`, `user_agent`, `created_at`, `last_seen_at`.
-- Cookie `wk_session` berisi token acak; hanya hash yang disimpan di DB.
-- Login membuat session baru; logout mengisi `revoked_at` dan menghapus cookie.
-- Setiap request memuat session dari DB, menolak yang revoked/expired; update `last_seen_at` throttled.
-- Perubahan password/role/penghapusan member mencabut seluruh session terkait.
-- MFA: TOTP secret disimpan terenkripsi (AES-256-GCM dengan `AUTH_SECRET`/`MFA_ENCRYPTION_KEY`); backup code disimpan hash.
-- Email verification dan reset password memakai token bertanda tangan/HMAC dengan TTL dan single-use.
-- Rate limit per IP + per akun untuk login dan endpoint publik; gunakan store yang dapat diganti (memory untuk dev, Redis untuk produksi).
+- Identity & session dikelola **Better Auth 1.7** dengan Prisma adapter dan model yang dipetakan ke prefix: `User → m_user`, `Account → m_account`, `Session → t_session`, `Verification → t_verification`, `TwoFactor → r_two_factor`.
+- Route handler App Router: `src/app/api/auth/[...all]/route.ts` (`toNextJsHandler`). Cookie session diurus Better Auth (`HttpOnly`, `Secure` di production).
+- Email/password: `requireEmailVerification`; verifikasi email dan reset password dikirim lewat `src/server/email/mailer.ts` (SMTP/Resend/log di development).
+- MFA: plugin `twoFactor` (TOTP + backup codes) dengan rate limit built-in Better Auth.
+- Field domain tambahan pada user: `username`, `phone`, `isActive`, `isPlatformAdmin`, `lastLoginAt`, `twoFactorEnabled`.
+- tRPC context memuat session Better Auth, user aktif, dan membership/permission dari `r_member`/`m_role`/`r_role_permission`; user nonaktif ditolak.
+- Rate limit tRPC in-memory untuk development/single instance; untuk produksi multi-instance gunakan store bersama (Redis) di Phase berikutnya.
+- RBAC tidak memakai organization plugin Better Auth; domain merchant/outlet/member tetap dikelola sendiri agar sesuai kebutuhan POS.
 
 ---
 
@@ -251,7 +251,7 @@ Detail skema dan status ada di `docs/BILLING.md`.
 
 ## 13. Deployment & Environment
 
-- Environment wajib tervalidasi (Zod): `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_BASE_URL`, `APP_URL`, `MFA_ENCRYPTION_KEY`, storage/email/billing opsional.
+- Environment wajib tervalidasi (Zod): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BASE_URL`, storage/email/billing opsional.
 - Migrasi Prisma dijalankan sebagai langkah rilis terpisah sebelum aplikasi baru menerima trafik.
 - Backup database sebelum migrasi; restore diuji berkala.
 - Log terstruktur ke stdout; health check `/api/health` memeriksa DB.

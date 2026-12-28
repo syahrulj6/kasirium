@@ -1,284 +1,1231 @@
 generator client {
-  provider = "prisma-client-js"
-  engineType = "binary"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
 }
 
-model Warung {
-  id          String     @id @default(uuid())
-  name        String
-  address     String?
-  phone       String?
-  logoUrl     String?
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  owner       User       @relation("WarungOwner", fields: [ownerId], references: [id])
-  ownerId     String
-  staff       WarungStaff[]
-  staffInvitations StaffInvitation[]
-  products    Product[]
-  categories  Category[]
-  customers   Customer[]
-  sales       Sale[]
-  shifts      Shift[]
-  subscriptions Subscription[]
-  debtPayments DebtPayment[]
-  stockAdjustments StockAdjustment[]
-  activities  WarungActivity[]
-  @@unique([ownerId, name])
-  @@index([name])
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum MerchantStatus {
+  ACTIVE
+  SUSPENDED
 }
 
-model WarungActivity {
-  id          String      @id @default(uuid())
-  type        ActivityType
-  description String
-  metadata    Json?
-  createdAt   DateTime    @default(now())
-  warung      Warung      @relation(fields: [warungId], references: [id])
-  warungId    String
-  user        User?       @relation(fields: [userId], references: [id])
-  userId      String?
-  relatedSale Sale?       @relation("ActivitySale", fields: [saleId], references: [id])
-  saleId      String?
-  relatedProduct Product? @relation("ActivityProduct", fields: [productId], references: [id])
-  productId   String?
-  relatedCustomer Customer? @relation("ActivityCustomer", fields: [customerId], references: [id])
-  customerId  String?
-  @@index([warungId, createdAt])
-  @@index([warungId, type])
+enum MemberStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum SaleStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VOID
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethodType {
+  CASH
+  NON_CASH
+  CREDIT
+  OTHER
+}
+
+enum PaymentDirection {
+  PAYMENT
+  REFUND
+}
+
+enum PaymentStatus {
+  COMPLETED
+  PENDING
+  FAILED
+  VOIDED
+}
+
+enum DebtStatus {
+  OPEN
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum RefundType {
+  FULL
+  PARTIAL
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+enum DiscountScope {
+  SALE
+  PRODUCT
+}
+
+enum PurchaseStatus {
+  DRAFT
+  ORDERED
+  RECEIVED
+  PARTIAL
+  CANCELED
+}
+
+enum StockMovementType {
+  SALE
+  SALE_VOID
+  SALE_REFUND
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  PURCHASE_IN
+  PURCHASE_RETURN
+  TRANSFER_IN
+  TRANSFER_OUT
+  OPENING
+}
+
+enum CashMovementType {
+  OPENING
+  CASH_SALE
+  CASH_REFUND
+  CASH_IN
+  CASH_OUT
+  CLOSING
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  EXPIRED
+}
+
+enum BillingPaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum FeatureType {
+  BOOLEAN
+  LIMIT
 }
 
 enum ActivityType {
   SALE_CREATED
-  SALE_UPDATED
-  SALE_DELETED
-  PRODUCT_ADDED
+  SALE_VOIDED
+  SALE_REFUNDED
+  PRODUCT_CREATED
   PRODUCT_UPDATED
   PRODUCT_STOCK_ADJUSTED
-  CUSTOMER_ADDED
+  CUSTOMER_CREATED
   CUSTOMER_UPDATED
-  STAFF_ADDED
-  STAFF_REMOVED
+  MEMBER_INVITED
+  MEMBER_JOINED
+  MEMBER_REMOVED
+  MEMBER_ROLE_UPDATED
   SHIFT_OPENED
   SHIFT_CLOSED
+  DEBT_CREATED
   DEBT_PAID
-  STOCK_LOW
-  IMPORT_COMPLETED
-  EXPORT_COMPLETED
+  PURCHASE_RECEIVED
   SETTINGS_CHANGED
+  SUBSCRIPTION_CHANGED
+  INVOICE_CREATED
+  PAYMENT_RECEIVED
+  PAYMENT_VERIFIED
 }
+
+// ---------------------------------------------------------------------------
+// Authentication (Better Auth models mapped to m_/t_/r_)
+// ---------------------------------------------------------------------------
 
 model User {
-  id          String     @id @default(uuid())
-  email       String     
-  username    String     
-  passwordHash String?
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  ownedWarungs Warung[]  @relation("WarungOwner")
-  staffRoles   WarungStaff[]
-  invitations  StaffInvitation[]
-  sales       Sale[]
-  shifts      Shift[]
-  adjustments StockAdjustment[]
-  debtPayments DebtPayment[]
-  activities  WarungActivity[]
-  mfaEnabled    Boolean   @default(false)
-  mfaSecret     String?
-  mfaBackupCodes String[]
-  @@unique([email])
+  id               String    @id @default(uuid())
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false) @map("email_verified")
+  image            String?
+  username         String?   @unique
+  phone            String?
+  isActive         Boolean   @default(true) @map("is_active")
+  isPlatformAdmin  Boolean   @default(false) @map("is_platform_admin")
+  twoFactorEnabled Boolean   @default(false) @map("two_factor_enabled")
+  lastLoginAt      DateTime? @map("last_login_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  accounts                Account[]
+  sessions                Session[]
+  twoFactors              TwoFactor[]
+  ownedMerchants          Merchant[]       @relation("MerchantOwner")
+  memberships             Member[]         @relation("MemberUser")
+  invitedMembers          Member[]         @relation("MemberInvitedBy")
+  sentInvitations         Invitation[]     @relation("InvitationInvitedBy")
+  acceptedInvitations     Invitation[]     @relation("InvitationAcceptedBy")
+  sales                   Sale[]           @relation("SaleCashier")
+  voidedSales             Sale[]           @relation("SaleVoidedBy")
+  shifts                  Shift[]
+  stockMovements          StockMovement[]
+  cashMovements           CashMovement[]
+  debtPayments            DebtPayment[]
+  approvedSaleDiscounts   SaleDiscount[]   @relation("SaleDiscountApprovedBy")
+  requestedRefunds        Refund[]         @relation("RefundRequestedBy")
+  approvedRefunds         Refund[]         @relation("RefundApprovedBy")
+  verifiedBillingPayments BillingPayment[] @relation("BillingPaymentVerifier")
+  activities              Activity[]       @relation("ActivityActor")
+  auditLogs               AuditLog[]       @relation("AuditActor")
+  notifications           Notification[]
+
+  @@map("m_user")
 }
 
-model WarungStaff {
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("m_account")
+}
+
+model Session {
   id        String   @id @default(uuid())
-  warung    Warung   @relation(fields: [warungId], references: [id])
-  warungId  String
-  user      User     @relation(fields: [userId], references: [id])
-  userId    String
-  role      WarungStaffRole @default(STAFF)
-  createdAt DateTime @default(now())
-  @@unique([warungId, userId])
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("t_session")
 }
 
-model StaffInvitation {
-  id          String     @id @default(uuid())
-  email       String
-  role        WarungStaffRole
-  token       String     @unique
-  expiresAt   DateTime
-  createdAt   DateTime   @default(now())
-  warung      Warung     @relation(fields: [warungId], references: [id])
-  warungId    String
-  invitedBy   User       @relation(fields: [invitedById], references: [id])
-  invitedById String
-  @@index([warungId, email])
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("t_verification")
 }
 
-enum WarungStaffRole {
-  OWNER
-  MANAGER
-  STAFF
-  CASHIER
+model TwoFactor {
+  id                     String    @id @default(uuid())
+  secret                 String
+  backupCodes            String    @map("backup_codes")
+  verified               Boolean   @default(false)
+  failedVerificationCount Int      @default(0) @map("failed_verification_count")
+  lockedUntil            DateTime? @map("locked_until")
+  userId                 String    @map("user_id")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("r_two_factor")
 }
 
-model Customer {
-  id          String     @id @default(uuid())
-  name        String
-  phone       String?
-  address     String?
-  email       String?
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  warung      Warung     @relation(fields: [warungId], references: [id])
-  warungId    String
-  sales       Sale[]
-  debtPayments DebtPayment[]
-  activities  WarungActivity[] @relation("ActivityCustomer")
-  @@index([warungId, name])
-  @@index([warungId, phone])
+// ---------------------------------------------------------------------------
+// Master data (m_)
+// ---------------------------------------------------------------------------
+
+model Merchant {
+  id                  String         @id @default(uuid())
+  name                String
+  slug                String         @unique
+  ownerUserId         String         @map("owner_user_id")
+  address             String?
+  phone               String?
+  logoUrl             String?        @map("logo_url")
+  timezone            String         @default("Asia/Jakarta")
+  currency            String         @default("IDR") @db.Char(3)
+  taxInclusiveDefault Boolean        @default(false) @map("tax_inclusive_default")
+  requireShift        Boolean        @default(true) @map("require_shift")
+  receiptFooter       String?        @map("receipt_footer")
+  status              MerchantStatus @default(ACTIVE)
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  deletedAt           DateTime?      @map("deleted_at")
+
+  owner           User             @relation("MerchantOwner", fields: [ownerUserId], references: [id])
+  outlets         Outlet[]
+  roles           Role[]
+  members         Member[]
+  invitations     Invitation[]
+  categories      Category[]
+  products        Product[]
+  productOutlets  ProductOutlet[]
+  customers       Customer[]
+  suppliers       Supplier[]
+  taxes           Tax[]
+  discounts       Discount[]
+  paymentMethods  PaymentMethod[]
+  shifts          Shift[]
+  sales           Sale[]
+  payments        Payment[]
+  debts           Debt[]
+  debtPayments    DebtPayment[]
+  refunds         Refund[]
+  purchases       Purchase[]
+  stockBalances   StockBalance[]
+  stockMovements  StockMovement[]
+  cashMovements   CashMovement[]
+  subscriptions   Subscription[]
+  billingInvoices BillingInvoice[]
+  billingPayments BillingPayment[]
+  usageEvents     UsageEvent[]
+  auditLogs       AuditLog[]
+  activities      Activity[]
+  notifications   Notification[]
+
+  @@index([name])
+  @@map("m_merchant")
 }
 
-model DebtPayment {
+model Outlet {
+  id         String    @id @default(uuid())
+  merchantId String    @map("merchant_id")
+  code       String
+  name       String
+  address    String?
+  phone      String?
+  isActive   Boolean   @default(true) @map("is_active")
+  isDefault  Boolean   @default(false) @map("is_default")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  merchant       Merchant        @relation(fields: [merchantId], references: [id])
+  members        Member[]
+  invitations    Invitation[]
+  categories     Category[]
+  productOutlets ProductOutlet[]
+  shifts         Shift[]
+  sales          Sale[]
+  payments       Payment[]
+  debts          Debt[]
+  debtPayments   DebtPayment[]
+  refunds        Refund[]
+  purchases      Purchase[]
+  stockBalances  StockBalance[]
+  stockMovements StockMovement[]
+  cashMovements  CashMovement[]
+  auditLogs      AuditLog[]
+  activities     Activity[]
+
+  @@unique([merchantId, code])
+  @@map("m_outlet")
+}
+
+model Role {
+  id         String   @id @default(uuid())
+  merchantId String?  @map("merchant_id")
+  code       String
+  name       String
+  isSystem   Boolean  @default(false) @map("is_system")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  merchant        Merchant?        @relation(fields: [merchantId], references: [id])
+  members         Member[]
+  invitations     Invitation[]
+  rolePermissions RolePermission[]
+
+  @@unique([merchantId, code])
+  @@index([code])
+  @@map("m_role")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  module      String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("m_permission")
+}
+
+model Plan {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  description     String?
+  priceMonthly    Decimal  @default(0) @map("price_monthly") @db.Decimal(18, 2)
+  priceYearly     Decimal? @map("price_yearly") @db.Decimal(18, 2)
+  currency        String   @default("IDR") @db.Char(3)
+  trialDays       Int      @default(0) @map("trial_days")
+  gracePeriodDays Int      @default(7) @map("grace_period_days")
+  isActive        Boolean  @default(true) @map("is_active")
+  sortOrder       Int      @default(0) @map("sort_order")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  planFeatures  PlanFeature[]
+  subscriptions Subscription[]
+  invoices      BillingInvoice[]
+
+  @@map("m_plan")
+}
+
+model Feature {
   id          String      @id @default(uuid())
-  amount      Float
-  paymentType PaymentType
-  notes       String?
-  createdAt   DateTime    @default(now())
-  warung      Warung      @relation(fields: [warungId], references: [id])
-  warungId    String
-  customer    Customer    @relation(fields: [customerId], references: [id])
-  customerId  String
-  user        User        @relation(fields: [userId], references: [id])
-  userId      String
-  @@index([warungId, createdAt])
-}
-
-model Product {
-  id          String     @id @default(uuid())
-  productPictureUrl   String?
+  code        String      @unique
   name        String
-  price       Float
-  costPrice   Float
-  stock       Int        @default(0)
-  minStock    Int?       
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  warung      Warung     @relation(fields: [warungId], references: [id])
-  warungId    String
-  category    Category?  @relation(fields: [categoryId], references: [id])
-  categoryId  String?
-  saleItems   SaleItem[]
-  adjustments StockAdjustment[]
-  activities  WarungActivity[] @relation("ActivityProduct")
-  @@index([warungId, name])
+  description String?
+  type        FeatureType
+  unit        String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  planFeatures PlanFeature[]
+
+  @@map("m_feature")
 }
 
 model Category {
-  id          String     @id @default(uuid())
-  name        String
-  warung      Warung     @relation(fields: [warungId], references: [id])
-  warungId    String
-  products    Product[]
-  @@unique([warungId, name])
+  id         String   @id @default(uuid())
+  merchantId String   @map("merchant_id")
+  outletId   String?  @map("outlet_id")
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant  @relation(fields: [merchantId], references: [id])
+  outlet   Outlet?   @relation(fields: [outletId], references: [id])
+  products Product[]
+
+  @@unique([merchantId, name])
+  @@index([merchantId])
+  @@map("m_category")
 }
 
-model StockAdjustment {
+model Product {
   id          String    @id @default(uuid())
-  oldStock    Int
-  newStock    Int
-  reason      String?
+  merchantId  String    @map("merchant_id")
+  categoryId  String?   @map("category_id")
+  taxId       String?   @map("tax_id")
+  sku         String
+  barcode     String?
+  name        String
+  description String?
+  unit        String    @default("pcs")
+  price       Decimal   @db.Decimal(18, 2)
+  costPrice   Decimal   @map("cost_price") @db.Decimal(18, 2)
+  imageUrl    String?   @map("image_url")
+  trackStock  Boolean   @default(true) @map("track_stock")
+  isSellable  Boolean   @default(true) @map("is_sellable")
+  isActive    Boolean   @default(true) @map("is_active")
+  minStock    Decimal   @default(0) @map("min_stock") @db.Decimal(18, 3)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  merchant       Merchant        @relation(fields: [merchantId], references: [id])
+  category       Category?       @relation(fields: [categoryId], references: [id])
+  tax            Tax?            @relation(fields: [taxId], references: [id])
+  discounts      Discount[]
+  productOutlets ProductOutlet[]
+  saleItems      SaleItem[]
+  refundItems    RefundItem[]
+  purchaseItems  PurchaseItem[]
+  stockBalances  StockBalance[]
+  stockMovements StockMovement[]
+  activities     Activity[]
+
+  @@unique([merchantId, sku])
+  @@unique([merchantId, barcode])
+  @@index([merchantId, name])
+  @@map("m_product")
+}
+
+model ProductOutlet {
+  id         String   @id @default(uuid())
+  merchantId String   @map("merchant_id")
+  outletId   String   @map("outlet_id")
+  productId  String   @map("product_id")
+  price      Decimal? @db.Decimal(18, 2)
+  costPrice  Decimal? @map("cost_price") @db.Decimal(18, 2)
+  minStock   Decimal? @map("min_stock") @db.Decimal(18, 3)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  outlet   Outlet   @relation(fields: [outletId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@unique([outletId, productId])
+  @@map("m_product_outlet")
+}
+
+model Customer {
+  id          String    @id @default(uuid())
+  merchantId  String    @map("merchant_id")
+  name        String
+  phone       String?
+  email       String?
+  address     String?
   notes       String?
-  createdAt   DateTime  @default(now())
-  warung      Warung    @relation(fields: [warungId], references: [id])
-  warungId    String
-  product     Product   @relation(fields: [productId], references: [id])
-  productId   String
-  user        User      @relation(fields: [userId], references: [id])
-  userId      String
-  @@index([warungId, productId])
-  @@index([warungId, createdAt])
+  creditLimit Decimal   @default(0) @map("credit_limit") @db.Decimal(18, 2)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  merchant   Merchant   @relation(fields: [merchantId], references: [id])
+  sales      Sale[]
+  debts      Debt[]
+  activities Activity[]
+
+  @@index([merchantId, name])
+  @@index([merchantId, phone])
+  @@map("m_customer")
+}
+
+model Supplier {
+  id         String   @id @default(uuid())
+  merchantId String   @map("merchant_id")
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  merchant  Merchant   @relation(fields: [merchantId], references: [id])
+  purchases Purchase[]
+
+  @@index([merchantId, name])
+  @@map("m_supplier")
+}
+
+model Tax {
+  id          String   @id @default(uuid())
+  merchantId  String   @map("merchant_id")
+  name        String
+  rate        Decimal  @db.Decimal(9, 4)
+  isInclusive Boolean  @default(false) @map("is_inclusive")
+  isDefault   Boolean  @default(false) @map("is_default")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  merchant  Merchant  @relation(fields: [merchantId], references: [id])
+  products  Product[]
+  saleTaxes SaleTax[]
+
+  @@map("m_tax")
+}
+
+model Discount {
+  id         String        @id @default(uuid())
+  merchantId String        @map("merchant_id")
+  name       String
+  type       DiscountType
+  value      Decimal       @db.Decimal(18, 2)
+  scope      DiscountScope
+  productId  String?       @map("product_id")
+  startsAt   DateTime?     @map("starts_at")
+  endsAt     DateTime?     @map("ends_at")
+  isActive   Boolean       @default(true) @map("is_active")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  merchant      Merchant       @relation(fields: [merchantId], references: [id])
+  product       Product?       @relation(fields: [productId], references: [id])
+  saleDiscounts SaleDiscount[]
+
+  @@map("m_discount")
+}
+
+model PaymentMethod {
+  id         String            @id @default(uuid())
+  merchantId String?           @map("merchant_id")
+  code       String
+  name       String
+  type       PaymentMethodType
+  isActive   Boolean           @default(true) @map("is_active")
+  sortOrder  Int               @default(0) @map("sort_order")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  merchant     Merchant?     @relation(fields: [merchantId], references: [id])
+  payments     Payment[]
+  debtPayments DebtPayment[]
+
+  @@unique([merchantId, code])
+  @@index([code])
+  @@map("m_payment_method")
+}
+
+// ---------------------------------------------------------------------------
+// Transactions (t_)
+// ---------------------------------------------------------------------------
+
+model Shift {
+  id             String      @id @default(uuid())
+  merchantId     String      @map("merchant_id")
+  outletId       String      @map("outlet_id")
+  cashierUserId  String      @map("cashier_user_id")
+  status         ShiftStatus @default(OPEN)
+  openedAt       DateTime    @default(now()) @map("opened_at")
+  closedAt       DateTime?   @map("closed_at")
+  openingCash    Decimal     @map("opening_cash") @db.Decimal(18, 2)
+  expectedCash   Decimal?    @map("expected_cash") @db.Decimal(18, 2)
+  actualCash     Decimal?    @map("actual_cash") @db.Decimal(18, 2)
+  cashDifference Decimal?    @map("cash_difference") @db.Decimal(18, 2)
+  notes          String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  merchant      Merchant       @relation(fields: [merchantId], references: [id])
+  outlet        Outlet         @relation(fields: [outletId], references: [id])
+  cashier       User           @relation(fields: [cashierUserId], references: [id])
+  sales         Sale[]
+  payments      Payment[]
+  cashMovements CashMovement[]
+
+  @@index([outletId, status])
+  @@index([cashierUserId, status])
+  @@map("t_shift")
 }
 
 model Sale {
-  id          String      @id @default(uuid())
-  receiptNo   String
-  totalAmount Float
-  discount    Float       @default(0)
-  tax         Float       @default(0)
-  paymentType PaymentType
-  isPaid      Boolean     @default(false)
-  notes       String?
-  createdAt   DateTime    @default(now())
-  shift       Shift?      @relation(fields: [shiftId], references: [id])
-  shiftId     String?
-  warung      Warung      @relation(fields: [warungId], references: [id])
-  warungId    String
-  customer    Customer?   @relation(fields: [customerId], references: [id])
-  customerId  String?
-  user        User        @relation(fields: [userId], references: [id])
-  userId      String
-  items       SaleItem[]
-  activities  WarungActivity[] @relation("ActivitySale")
-  @@index([warungId, receiptNo])
-  @@index([warungId, createdAt])
+  id                String     @id @default(uuid())
+  merchantId        String     @map("merchant_id")
+  outletId          String     @map("outlet_id")
+  shiftId           String?    @map("shift_id")
+  cashierUserId     String     @map("cashier_user_id")
+  customerId        String?    @map("customer_id")
+  voidedByUserId    String?    @map("voided_by_user_id")
+  receiptNo         String     @map("receipt_no")
+  status            SaleStatus @default(UNPAID)
+  subtotal          Decimal    @db.Decimal(18, 2)
+  itemDiscountTotal Decimal    @default(0) @map("item_discount_total") @db.Decimal(18, 2)
+  saleDiscountTotal Decimal    @default(0) @map("sale_discount_total") @db.Decimal(18, 2)
+  discountTotal     Decimal    @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxableAmount     Decimal    @default(0) @map("taxable_amount") @db.Decimal(18, 2)
+  taxTotal          Decimal    @default(0) @map("tax_total") @db.Decimal(18, 2)
+  total             Decimal    @db.Decimal(18, 2)
+  paidTotal         Decimal    @default(0) @map("paid_total") @db.Decimal(18, 2)
+  changeTotal       Decimal    @default(0) @map("change_total") @db.Decimal(18, 2)
+  currency          String     @default("IDR") @db.Char(3)
+  notes             String?
+  idempotencyKey    String?    @map("idempotency_key")
+  soldAt            DateTime   @default(now()) @map("sold_at")
+  voidedAt          DateTime?  @map("voided_at")
+  voidReason        String?    @map("void_reason")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  merchant   Merchant       @relation(fields: [merchantId], references: [id])
+  outlet     Outlet         @relation(fields: [outletId], references: [id])
+  shift      Shift?         @relation(fields: [shiftId], references: [id])
+  cashier    User           @relation("SaleCashier", fields: [cashierUserId], references: [id])
+  voidedBy   User?          @relation("SaleVoidedBy", fields: [voidedByUserId], references: [id])
+  customer   Customer?      @relation(fields: [customerId], references: [id])
+  items      SaleItem[]
+  discounts  SaleDiscount[]
+  taxes      SaleTax[]
+  payments   Payment[]
+  debt       Debt?
+  refunds    Refund[]
+  activities Activity[]
+
+  @@unique([outletId, receiptNo])
+  @@unique([outletId, idempotencyKey])
+  @@index([merchantId, soldAt])
+  @@index([outletId, soldAt])
+  @@index([customerId, status])
+  @@map("t_sale")
 }
 
 model SaleItem {
-  id          String    @id @default(uuid())
-  quantity    Float     
-  price       Float     
-  sale        Sale      @relation(fields: [saleId], references: [id])
-  saleId      String
-  product     Product   @relation(fields: [productId], references: [id])
-  productId   String
+  id                  String   @id @default(uuid())
+  saleId              String   @map("sale_id")
+  productId           String   @map("product_id")
+  productNameSnapshot String   @map("product_name_snapshot")
+  skuSnapshot         String?  @map("sku_snapshot")
+  qty                 Decimal  @db.Decimal(18, 3)
+  unitPrice           Decimal  @map("unit_price") @db.Decimal(18, 2)
+  unitCost            Decimal  @map("unit_cost") @db.Decimal(18, 2)
+  discountTotal       Decimal  @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxTotal            Decimal  @default(0) @map("tax_total") @db.Decimal(18, 2)
+  lineTotal           Decimal  @map("line_total") @db.Decimal(18, 2)
+  refundedQty         Decimal  @default(0) @map("refunded_qty") @db.Decimal(18, 3)
+  notes               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  sale          Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product       Product        @relation(fields: [productId], references: [id])
+  refundItems   RefundItem[]
+  saleDiscounts SaleDiscount[]
+  saleTaxes     SaleTax[]
+
+  @@index([saleId])
+  @@map("t_sale_item")
 }
 
-enum PaymentType {
-  CASH
-  QRIS
-  BANK_TRANSFER
-  E_WALLET
-  DEBT
+model SaleDiscount {
+  id               String       @id @default(uuid())
+  saleId           String       @map("sale_id")
+  saleItemId       String?      @map("sale_item_id")
+  discountId       String?      @map("discount_id")
+  approvedByUserId String?      @map("approved_by_user_id")
+  type             DiscountType
+  value            Decimal      @db.Decimal(18, 2)
+  amount           Decimal      @db.Decimal(18, 2)
+  reason           String?
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  sale       Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  saleItem   SaleItem? @relation(fields: [saleItemId], references: [id])
+  discount   Discount? @relation(fields: [discountId], references: [id])
+  approvedBy User?     @relation("SaleDiscountApprovedBy", fields: [approvedByUserId], references: [id])
+
+  @@index([saleId])
+  @@map("t_sale_discount")
 }
 
-model Shift {
-  id          String      @id @default(uuid())
-  startTime   DateTime    @default(now())
-  endTime     DateTime?
-  startCash   Float       
-  endCash     Float?      
-  cashIn      Float?      
-  cashOut     Float?      
-  notes       String?
-  warung      Warung      @relation(fields: [warungId], references: [id])
-  warungId    String
-  user        User        @relation(fields: [userId], references: [id])
-  userId      String
-  sales       Sale[]
-  @@index([warungId, startTime])
+model SaleTax {
+  id           String  @id @default(uuid())
+  saleId       String  @map("sale_id")
+  saleItemId   String? @map("sale_item_id")
+  taxId        String? @map("tax_id")
+  nameSnapshot String  @map("name_snapshot")
+  rate         Decimal @db.Decimal(9, 4)
+  isInclusive  Boolean @map("is_inclusive")
+  amount       Decimal @db.Decimal(18, 2)
+
+  sale     Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  saleItem SaleItem? @relation(fields: [saleItemId], references: [id])
+  tax      Tax?      @relation(fields: [taxId], references: [id])
+
+  @@index([saleId])
+  @@map("t_sale_tax")
+}
+
+model Payment {
+  id              String           @id @default(uuid())
+  merchantId      String           @map("merchant_id")
+  outletId        String           @map("outlet_id")
+  saleId          String           @map("sale_id")
+  shiftId         String?          @map("shift_id")
+  paymentMethodId String           @map("payment_method_id")
+  direction       PaymentDirection @default(PAYMENT)
+  amount          Decimal          @db.Decimal(18, 2)
+  tenderedAmount  Decimal?         @map("tendered_amount") @db.Decimal(18, 2)
+  changeAmount    Decimal          @default(0) @map("change_amount") @db.Decimal(18, 2)
+  referenceNo     String?          @map("reference_no")
+  status          PaymentStatus    @default(COMPLETED)
+  paidAt          DateTime         @default(now()) @map("paid_at")
+  idempotencyKey  String?          @map("idempotency_key")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  outlet        Outlet        @relation(fields: [outletId], references: [id])
+  sale          Sale          @relation(fields: [saleId], references: [id])
+  shift         Shift?        @relation(fields: [shiftId], references: [id])
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+
+  @@index([outletId, paidAt])
+  @@index([saleId])
+  @@map("t_payment")
+}
+
+model Debt {
+  id              String     @id @default(uuid())
+  merchantId      String     @map("merchant_id")
+  outletId        String     @map("outlet_id")
+  saleId          String     @unique @map("sale_id")
+  customerId      String     @map("customer_id")
+  originalAmount  Decimal    @map("original_amount") @db.Decimal(18, 2)
+  paidAmount      Decimal    @default(0) @map("paid_amount") @db.Decimal(18, 2)
+  remainingAmount Decimal    @map("remaining_amount") @db.Decimal(18, 2)
+  status          DebtStatus @default(OPEN)
+  dueDate         DateTime?  @map("due_date") @db.Date
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  merchant Merchant      @relation(fields: [merchantId], references: [id])
+  outlet   Outlet        @relation(fields: [outletId], references: [id])
+  sale     Sale          @relation(fields: [saleId], references: [id])
+  customer Customer      @relation(fields: [customerId], references: [id])
+  payments DebtPayment[]
+
+  @@index([customerId, status])
+  @@index([merchantId, status])
+  @@map("t_debt")
+}
+
+model DebtPayment {
+  id               String   @id @default(uuid())
+  merchantId       String   @map("merchant_id")
+  outletId         String   @map("outlet_id")
+  debtId           String   @map("debt_id")
+  paymentMethodId  String   @map("payment_method_id")
+  receivedByUserId String   @map("received_by_user_id")
+  amount           Decimal  @db.Decimal(18, 2)
+  notes            String?
+  paidAt           DateTime @default(now()) @map("paid_at")
+  idempotencyKey   String?  @map("idempotency_key")
+
+  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  outlet        Outlet        @relation(fields: [outletId], references: [id])
+  debt          Debt          @relation(fields: [debtId], references: [id])
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+  receivedBy    User          @relation(fields: [receivedByUserId], references: [id])
+
+  @@index([debtId])
+  @@map("t_debt_payment")
+}
+
+model Refund {
+  id                String     @id @default(uuid())
+  merchantId        String     @map("merchant_id")
+  outletId          String     @map("outlet_id")
+  saleId            String     @map("sale_id")
+  refundNo          String     @map("refund_no")
+  type              RefundType
+  reason            String
+  subtotal          Decimal    @db.Decimal(18, 2)
+  taxTotal          Decimal    @map("tax_total") @db.Decimal(18, 2)
+  total             Decimal    @db.Decimal(18, 2)
+  restock           Boolean    @default(true)
+  requestedByUserId String     @map("requested_by_user_id")
+  approvedByUserId  String?    @map("approved_by_user_id")
+  refundedAt        DateTime   @default(now()) @map("refunded_at")
+  createdAt         DateTime   @default(now()) @map("created_at")
+
+  merchant    Merchant     @relation(fields: [merchantId], references: [id])
+  outlet      Outlet       @relation(fields: [outletId], references: [id])
+  sale        Sale         @relation(fields: [saleId], references: [id])
+  requestedBy User         @relation("RefundRequestedBy", fields: [requestedByUserId], references: [id])
+  approvedBy  User?        @relation("RefundApprovedBy", fields: [approvedByUserId], references: [id])
+  items       RefundItem[]
+
+  @@unique([outletId, refundNo])
+  @@index([saleId])
+  @@index([outletId, refundedAt])
+  @@map("t_refund")
+}
+
+model RefundItem {
+  id         String  @id @default(uuid())
+  refundId   String  @map("refund_id")
+  saleItemId String  @map("sale_item_id")
+  productId  String  @map("product_id")
+  qty        Decimal @db.Decimal(18, 3)
+  unitPrice  Decimal @map("unit_price") @db.Decimal(18, 2)
+  amount     Decimal @db.Decimal(18, 2)
+
+  refund   Refund   @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  saleItem SaleItem @relation(fields: [saleItemId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@map("t_refund_item")
+}
+
+model Purchase {
+  id         String         @id @default(uuid())
+  merchantId String         @map("merchant_id")
+  outletId   String         @map("outlet_id")
+  supplierId String?        @map("supplier_id")
+  purchaseNo String         @map("purchase_no")
+  status     PurchaseStatus @default(DRAFT)
+  orderedAt  DateTime?      @map("ordered_at")
+  receivedAt DateTime?      @map("received_at")
+  total      Decimal        @default(0) @db.Decimal(18, 2)
+  notes      String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  merchant Merchant       @relation(fields: [merchantId], references: [id])
+  outlet   Outlet         @relation(fields: [outletId], references: [id])
+  supplier Supplier?      @relation(fields: [supplierId], references: [id])
+  items    PurchaseItem[]
+
+  @@unique([outletId, purchaseNo])
+  @@map("t_purchase")
+}
+
+model PurchaseItem {
+  id          String  @id @default(uuid())
+  purchaseId  String  @map("purchase_id")
+  productId   String  @map("product_id")
+  qtyOrdered  Decimal @map("qty_ordered") @db.Decimal(18, 3)
+  qtyReceived Decimal @default(0) @map("qty_received") @db.Decimal(18, 3)
+  unitCost    Decimal @map("unit_cost") @db.Decimal(18, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(18, 2)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@map("t_purchase_item")
 }
 
 model Subscription {
-  id          String      @id @default(uuid())
-  plan        PlanType    @default(FREE)
-  startDate   DateTime
-  endDate     DateTime
-  isActive    Boolean     @default(true)
-  warung      Warung      @relation(fields: [warungId], references: [id])
-  warungId    String
-  @@index([warungId, isActive])
+  id                 String             @id @default(uuid())
+  merchantId         String             @map("merchant_id")
+  planId             String             @map("plan_id")
+  status             SubscriptionStatus @default(ACTIVE)
+  billingCycle       BillingCycle       @default(MONTHLY) @map("billing_cycle")
+  currentPeriodStart DateTime           @map("current_period_start")
+  currentPeriodEnd   DateTime           @map("current_period_end")
+  trialEndsAt        DateTime?          @map("trial_ends_at")
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  canceledAt         DateTime?          @map("canceled_at")
+  pastDueSince       DateTime?          @map("past_due_since")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  merchant Merchant         @relation(fields: [merchantId], references: [id])
+  plan     Plan             @relation(fields: [planId], references: [id])
+  invoices BillingInvoice[]
+
+  @@index([merchantId, status])
+  @@map("t_subscription")
 }
 
-enum PlanType {
-  FREE
-  BASIC
-  ENTERPRISE
+model BillingInvoice {
+  id             String        @id @default(uuid())
+  merchantId     String        @map("merchant_id")
+  subscriptionId String?       @map("subscription_id")
+  invoiceNo      String        @unique @map("invoice_no")
+  planId         String        @map("plan_id")
+  billingCycle   BillingCycle  @map("billing_cycle")
+  subtotal       Decimal       @db.Decimal(18, 2)
+  taxTotal       Decimal       @default(0) @map("tax_total") @db.Decimal(18, 2)
+  total          Decimal       @db.Decimal(18, 2)
+  amountPaid     Decimal       @default(0) @map("amount_paid") @db.Decimal(18, 2)
+  currency       String        @default("IDR") @db.Char(3)
+  status         InvoiceStatus @default(OPEN)
+  dueAt          DateTime      @map("due_at")
+  paidAt         DateTime?     @map("paid_at")
+  periodStart    DateTime      @map("period_start")
+  periodEnd      DateTime      @map("period_end")
+  notes          String?
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  merchant     Merchant         @relation(fields: [merchantId], references: [id])
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id])
+  plan         Plan             @relation(fields: [planId], references: [id])
+  payments     BillingPayment[]
+
+  @@index([merchantId, status])
+  @@index([status, dueAt])
+  @@map("t_billing_invoice")
+}
+
+model BillingPayment {
+  id                String               @id @default(uuid())
+  invoiceId         String               @map("invoice_id")
+  merchantId        String               @map("merchant_id")
+  provider          String
+  providerPaymentId String?              @map("provider_payment_id")
+  amount            Decimal              @db.Decimal(18, 2)
+  status            BillingPaymentStatus @default(PENDING)
+  method            String?
+  referenceNo       String?              @map("reference_no")
+  proofUrl          String?              @map("proof_url")
+  paidAt            DateTime?            @map("paid_at")
+  verifiedByUserId  String?              @map("verified_by_user_id")
+  verifiedAt        DateTime?            @map("verified_at")
+  rawPayload        Json?                @map("raw_payload")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+
+  invoice    BillingInvoice @relation(fields: [invoiceId], references: [id])
+  merchant   Merchant       @relation(fields: [merchantId], references: [id])
+  verifiedBy User?          @relation("BillingPaymentVerifier", fields: [verifiedByUserId], references: [id])
+
+  @@unique([provider, providerPaymentId])
+  @@index([invoiceId])
+  @@map("t_billing_payment")
+}
+
+// ---------------------------------------------------------------------------
+// Relations & history (r_)
+// ---------------------------------------------------------------------------
+
+model Member {
+  id                 String       @id @default(uuid())
+  merchantId         String       @map("merchant_id")
+  userId             String       @map("user_id")
+  roleId             String       @map("role_id")
+  outletId           String?      @map("outlet_id")
+  status             MemberStatus @default(ACTIVE)
+  maxDiscountPercent Decimal?     @map("max_discount_percent") @db.Decimal(9, 4)
+  invitedByUserId    String?      @map("invited_by_user_id")
+  joinedAt           DateTime?    @map("joined_at")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  merchant  Merchant @relation(fields: [merchantId], references: [id])
+  user      User     @relation("MemberUser", fields: [userId], references: [id])
+  role      Role     @relation(fields: [roleId], references: [id])
+  outlet    Outlet?  @relation(fields: [outletId], references: [id])
+  invitedBy User?    @relation("MemberInvitedBy", fields: [invitedByUserId], references: [id])
+
+  @@unique([merchantId, userId, outletId])
+  @@index([userId])
+  @@index([merchantId])
+  @@map("r_member")
+}
+
+model Invitation {
+  id               String           @id @default(uuid())
+  merchantId       String           @map("merchant_id")
+  outletId         String?          @map("outlet_id")
+  email            String
+  roleId           String           @map("role_id")
+  tokenHash        String           @unique @map("token_hash")
+  status           InvitationStatus @default(PENDING)
+  expiresAt        DateTime         @map("expires_at")
+  acceptedByUserId String?          @map("accepted_by_user_id")
+  acceptedAt       DateTime?        @map("accepted_at")
+  invitedByUserId  String           @map("invited_by_user_id")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  merchant   Merchant @relation(fields: [merchantId], references: [id])
+  outlet     Outlet?  @relation(fields: [outletId], references: [id])
+  role       Role     @relation(fields: [roleId], references: [id])
+  acceptedBy User?    @relation("InvitationAcceptedBy", fields: [acceptedByUserId], references: [id])
+  invitedBy  User     @relation("InvitationInvitedBy", fields: [invitedByUserId], references: [id])
+
+  @@index([merchantId, email, status])
+  @@map("r_invitation")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("r_role_permission")
+}
+
+model PlanFeature {
+  planId     String  @map("plan_id")
+  featureId  String  @map("feature_id")
+  enabled    Boolean @default(true)
+  limitValue Int?    @map("limit_value")
+
+  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  feature Feature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+
+  @@id([planId, featureId])
+  @@map("r_plan_feature")
+}
+
+model StockBalance {
+  id          String   @id @default(uuid())
+  merchantId  String   @map("merchant_id")
+  outletId    String   @map("outlet_id")
+  productId   String   @map("product_id")
+  qtyOnHand   Decimal  @default(0) @map("qty_on_hand") @db.Decimal(18, 3)
+  qtyReserved Decimal  @default(0) @map("qty_reserved") @db.Decimal(18, 3)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  outlet   Outlet   @relation(fields: [outletId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@unique([outletId, productId])
+  @@map("r_stock_balance")
+}
+
+model StockMovement {
+  id              String            @id @default(uuid())
+  merchantId      String            @map("merchant_id")
+  outletId        String            @map("outlet_id")
+  productId       String            @map("product_id")
+  type            StockMovementType
+  qty             Decimal           @db.Decimal(18, 3)
+  balanceAfter    Decimal           @map("balance_after") @db.Decimal(18, 3)
+  unitCost        Decimal?          @map("unit_cost") @db.Decimal(18, 2)
+  referenceType   String?           @map("reference_type")
+  referenceId     String?           @map("reference_id")
+  notes           String?
+  createdByUserId String            @map("created_by_user_id")
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  merchant  Merchant @relation(fields: [merchantId], references: [id])
+  outlet    Outlet   @relation(fields: [outletId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  createdBy User     @relation(fields: [createdByUserId], references: [id])
+
+  @@index([outletId, productId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("r_stock_movement")
+}
+
+model CashMovement {
+  id              String           @id @default(uuid())
+  merchantId      String           @map("merchant_id")
+  outletId        String           @map("outlet_id")
+  shiftId         String           @map("shift_id")
+  type            CashMovementType
+  amount          Decimal          @db.Decimal(18, 2)
+  referenceType   String?          @map("reference_type")
+  referenceId     String?          @map("reference_id")
+  notes           String?
+  createdByUserId String           @map("created_by_user_id")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  merchant  Merchant @relation(fields: [merchantId], references: [id])
+  outlet    Outlet   @relation(fields: [outletId], references: [id])
+  shift     Shift    @relation(fields: [shiftId], references: [id])
+  createdBy User     @relation(fields: [createdByUserId], references: [id])
+
+  @@index([shiftId, createdAt])
+  @@map("r_cash_movement")
+}
+
+model UsageEvent {
+  id            String   @id @default(uuid())
+  merchantId    String   @map("merchant_id")
+  featureCode   String   @map("feature_code")
+  quantity      Int      @default(1)
+  occurredAt    DateTime @default(now()) @map("occurred_at")
+  referenceType String?  @map("reference_type")
+  referenceId   String?  @map("reference_id")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+
+  @@index([merchantId, featureCode, occurredAt])
+  @@map("r_usage_event")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  merchantId  String?  @map("merchant_id")
+  outletId    String?  @map("outlet_id")
+  actorUserId String?  @map("actor_user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  beforeData  Json?    @map("before_data")
+  afterData   Json?    @map("after_data")
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  merchant Merchant? @relation(fields: [merchantId], references: [id])
+  outlet   Outlet?   @relation(fields: [outletId], references: [id])
+  actor    User?     @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([merchantId, createdAt])
+  @@index([entityType, entityId])
+  @@map("r_audit_log")
+}
+
+model Activity {
+  id          String       @id @default(uuid())
+  merchantId  String       @map("merchant_id")
+  outletId    String?      @map("outlet_id")
+  type        ActivityType
+  description String
+  metadata    Json?
+  actorUserId String?      @map("actor_user_id")
+  saleId      String?      @map("sale_id")
+  productId   String?      @map("product_id")
+  customerId  String?      @map("customer_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  merchant Merchant  @relation(fields: [merchantId], references: [id])
+  outlet   Outlet?   @relation(fields: [outletId], references: [id])
+  actor    User?     @relation("ActivityActor", fields: [actorUserId], references: [id])
+  sale     Sale?     @relation(fields: [saleId], references: [id])
+  product  Product?  @relation(fields: [productId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([merchantId, createdAt])
+  @@index([merchantId, type])
+  @@map("r_activity")
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  merchantId String    @map("merchant_id")
+  userId     String?   @map("user_id")
+  type       String
+  title      String
+  body       String
+  readAt     DateTime? @map("read_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  user     User?    @relation(fields: [userId], references: [id])
+
+  @@index([merchantId, userId, readAt])
+  @@map("r_notification")
 }

@@ -16,6 +16,8 @@
 /prisma/db.sqlite
 /prisma/db.sqlite-journal
 db.sqlite
+/backups
+src/generated
 
 # next.js
 /.next/

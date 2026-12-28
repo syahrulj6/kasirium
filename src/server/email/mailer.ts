@@ -58,7 +58,7 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
     const from =
       message.from ??
       process.env.SMTP_FROM ??
-      "WarungKu <noreply@warungku.app>";
+      "Kasirium <noreply@kasirium.app>";
     const result = await resend.emails.send({
       from,
       to: message.to,

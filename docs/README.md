@@ -1,4 +1,4 @@
-# Dokumentasi WarungKu POS v2
+# Dokumentasi Kasirium POS v2
 
 Dokumen acuan sebelum dan selama refactor v2 (schema `m_`/`t_`/`r_`, App Router, modular monolith, billing).
 
@@ -14,7 +14,8 @@ Dokumen acuan sebelum dan selama refactor v2 (schema `m_`/`t_`/`r_`, App Router,
 
 - **Phase 0 — Selesai:** dokumentasi PRD, arsitektur, ERD, billing, dan alur POS.
 - **Phase 0.5 — Selesai:** upgrade tech stack (Node 24 LTS, pnpm 12, Next 16.5, React 19.3, TypeScript 6, Prisma 7.10, Zod 4, tRPC 11.37, ESLint 9 flat config, Vitest 5, Playwright, pino/Sentry, adapter email, pg-boss, CI Node 24).
-- **Phase 1 — Berikutnya:** backup & reset database dev, baseline migration schema baru, seed role/permission/plan/feature, foundation App Router + tRPC + Better Auth + RBAC.
+- **Phase 1 — Selesai:** clean cutover ke App Router, schema `m_`/`t_`/`r_` + baseline migration, seed RBAC/plan/feature/demo tenant, Better Auth (session, verifikasi email, reset password, TOTP + backup codes), tRPC fetch handler + permission guard, halaman auth/dashboard/security, test & e2e.
+- **Phase 2 — Berikutnya:** modul Merchant/Outlet/Member, katalog produk & kategori, inventori ledger per outlet.
 
 ## Keputusan yang Disepakati
 

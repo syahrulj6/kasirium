@@ -1,4 +1,4 @@
-# ERD & Skema Database — WarungKu POS v2
+# ERD & Skema Database — Kasirium POS v2
 
 Konvensi: prefix `m_` (master), `t_` (transaksi), `r_` (relasi/riwayat). Model Prisma tanpa prefix; nama tabel lewat `@@map`. Semua PK `id UUID`. Uang `DECIMAL(18,2)`, qty `DECIMAL(18,3)`, persen `DECIMAL(9,4)`. Kolom audit standar: `created_at`, `updated_at`, `deleted_at` (bila soft delete).
 
@@ -8,22 +8,39 @@ Konvensi: prefix `m_` (master), `t_` (transaksi), `r_` (relasi/riwayat). Model P
 
 ### m_user
 
-| Kolom                   | Tipe                  | Catatan                      |
-| ----------------------- | --------------------- | ---------------------------- |
-| id                      | uuid PK               |                              |
-| email                   | varchar(255) UNIQUE   | lowercase                    |
-| username                | varchar(100)          |                              |
-| full_name               | varchar(150)          | nullable                     |
-| phone                   | varchar(30)           | nullable                     |
-| password_hash           | text                  | nullable untuk user undangan |
-| email_verified_at       | timestamptz           | nullable                     |
-| mfa_enabled             | boolean default false |                              |
-| mfa_secret_enc          | text                  | terenkripsi                  |
-| mfa_backup_codes        | text[]                | hash                         |
-| is_active               | boolean default true  |                              |
-| is_platform_admin       | boolean default false | admin billing                |
-| last_login_at           | timestamptz           | nullable                     |
-| created_at / updated_at | timestamptz           |                              |
+Model Better Auth `User` dipetakan ke `m_user`.
+
+| Kolom                   | Tipe                  | Catatan                    |
+| ----------------------- | --------------------- | -------------------------- |
+| id                      | uuid PK               |                            |
+| name                    | varchar(150)          | required oleh Better Auth  |
+| email                   | varchar(255) UNIQUE   | lowercase                  |
+| email_verified          | boolean default false | Better Auth                |
+| image                   | text                  | nullable                   |
+| username                | varchar(100) UNIQUE   | nullable                   |
+| phone                   | varchar(30)           | nullable                   |
+| is_active               | boolean default true  | dicek di tRPC context      |
+| is_platform_admin       | boolean default false | admin billing              |
+| two_factor_enabled      | boolean default false | dikelola plugin two-factor |
+| last_login_at           | timestamptz           | nullable                   |
+| created_at / updated_at | timestamptz           |                            |
+
+### m_account
+
+Model Better Auth `Account` (kredensial email/password dan OAuth di masa depan).
+
+| Kolom                                              | Tipe                      | Catatan                     |
+| -------------------------------------------------- | ------------------------- | --------------------------- |
+| id                                                 | uuid PK                   |                             |
+| account_id                                         | varchar                   |                             |
+| provider_id                                        | varchar                   | `credential` untuk password |
+| user_id                                            | uuid FK m_user            |                             |
+| access_token / refresh_token / id_token            | text                      | nullable                    |
+| access_token_expires_at / refresh_token_expires_at | timestamptz               | nullable                    |
+| scope                                              | text                      | nullable                    |
+| password                                           | text                      | hash password (Better Auth) |
+| created_at / updated_at                            | timestamptz               |                             |
+| UNIQUE                                             | (provider_id, account_id) |                             |
 
 ### m_merchant
 
@@ -246,18 +263,31 @@ Diskon tersimpan (promo). Diskon ad-hoc tetap bisa lewat permission.
 
 ### t_session
 
-| Kolom        | Tipe                  | Catatan  |
-| ------------ | --------------------- | -------- |
-| id           | uuid PK               |          |
-| user_id      | uuid FK m_user        |          |
-| token_hash   | char(64) UNIQUE       | SHA-256  |
-| mfa_verified | boolean default false |          |
-| ip           | varchar(64)           | nullable |
-| user_agent   | text                  | nullable |
-| expires_at   | timestamptz           |          |
-| revoked_at   | timestamptz           | nullable |
-| last_seen_at | timestamptz           | nullable |
-| created_at   | timestamptz           |          |
+Model Better Auth `Session` dipetakan ke `t_session`.
+
+| Kolom                   | Tipe           | Catatan                   |
+| ----------------------- | -------------- | ------------------------- |
+| id                      | uuid PK        |                           |
+| user_id                 | uuid FK m_user |                           |
+| token                   | text UNIQUE    | token session Better Auth |
+| expires_at              | timestamptz    |                           |
+| ip_address              | varchar(64)    | nullable                  |
+| user_agent              | text           | nullable                  |
+| created_at / updated_at | timestamptz    |                           |
+| INDEX                   | (user_id)      |                           |
+
+### t_verification
+
+Model Better Auth `Verification` untuk token verifikasi email/reset password.
+
+| Kolom                   | Tipe         | Catatan |
+| ----------------------- | ------------ | ------- |
+| id                      | uuid PK      |         |
+| identifier              | varchar      |         |
+| value                   | text         |         |
+| expires_at              | timestamptz  |         |
+| created_at / updated_at | timestamptz  |         |
+| INDEX                   | (identifier) |         |
 
 ### t_shift
 
@@ -512,6 +542,21 @@ Item: `id`, `purchase_id`, `product_id`, `qty_ordered`, `qty_received`, `unit_co
 ---
 
 ## 3. Relasi & Riwayat (`r_`)
+
+### r_two_factor
+
+Model Better Auth `TwoFactor` untuk TOTP dan backup codes.
+
+| Kolom                     | Tipe                  | Catatan                              |
+| ------------------------- | --------------------- | ------------------------------------ |
+| id                        | uuid PK               |                                      |
+| user_id                   | uuid FK m_user        |                                      |
+| secret                    | text                  | terenkripsi oleh Better Auth         |
+| backup_codes              | text                  | terenkripsi oleh Better Auth         |
+| verified                  | boolean default false | true setelah verifikasi TOTP pertama |
+| failed_verification_count | int default 0         | rate limit plugin                    |
+| locked_until              | timestamptz           | nullable                             |
+| created_at / updated_at   | timestamptz           |                                      |
 
 ### r_member
 
