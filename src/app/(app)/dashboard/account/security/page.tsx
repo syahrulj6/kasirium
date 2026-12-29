@@ -3,6 +3,7 @@
 import { useState } from "react";
 import QRCode from "react-qr-code";
 
+import { PageHeader } from "~/components/app/page-header";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -102,12 +103,10 @@ export default function SecurityPage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Keamanan Akun</h1>
-        <p className="text-sm text-muted-foreground">
-          Kelola autentikasi dua faktor (TOTP) untuk akun Anda.
-        </p>
-      </div>
+      <PageHeader
+        title="Keamanan Akun"
+        description="Kelola autentikasi dua faktor (TOTP) untuk akun Anda."
+      />
 
       <Card>
         <CardHeader>

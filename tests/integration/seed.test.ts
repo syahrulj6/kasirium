@@ -41,6 +41,35 @@ describe("phase 1 seed", () => {
     expect(admin?.isActive).toBe(true);
   });
 
+  it("keeps seeded stock balances reconciled with stock movements", async () => {
+    const merchant = await db.merchant.findUniqueOrThrow({
+      where: { slug: "demo-warung" },
+    });
+    const products = await db.product.findMany({
+      where: { merchantId: merchant.id },
+      include: { stockBalances: true, stockMovements: true },
+    });
+
+    expect(products.length).toBeGreaterThan(0);
+
+    for (const product of products) {
+      expect(
+        product.stockMovements.some(
+          (movement) =>
+            movement.type === "OPENING" && movement.referenceType === "SEED",
+        ),
+      ).toBe(true);
+
+      for (const balance of product.stockBalances) {
+        const movementTotal = product.stockMovements
+          .filter((movement) => movement.outletId === balance.outletId)
+          .reduce((sum, movement) => sum + Number(movement.qty), 0);
+
+        expect(movementTotal).toBeCloseTo(Number(balance.qtyOnHand), 3);
+      }
+    }
+  });
+
   it("allows seeded admin to authenticate via Better Auth", async () => {
     const result = await auth.api.signInEmail({
       body: {

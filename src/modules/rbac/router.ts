@@ -7,6 +7,10 @@ import {
   protectedProcedure,
   permissionScopeSchema,
 } from "~/server/trpc/trpc";
+import {
+  findMembershipForScope,
+  findMembershipsForScope,
+} from "~/server/auth/authorize";
 
 export const rbacRouter = createTRPCRouter({
   myPermissions: protectedProcedure.query(({ ctx }) => {
@@ -24,13 +28,8 @@ export const rbacRouter = createTRPCRouter({
   merchantPermissions: protectedProcedure
     .input(permissionScopeSchema)
     .query(({ ctx, input }) => {
-      const membership = ctx.memberships.find(
-        (item) =>
-          item.merchantId === input.merchantId &&
-          (input.outletId === undefined ||
-            item.outletId === null ||
-            item.outletId === input.outletId),
-      );
+      const candidates = findMembershipsForScope(ctx.memberships, input);
+      const membership = findMembershipForScope(ctx.memberships, input);
 
       if (!membership) {
         throw new TRPCError({
@@ -41,7 +40,9 @@ export const rbacRouter = createTRPCRouter({
 
       return {
         roleCode: membership.roleCode,
-        permissions: membership.permissions,
+        permissions: [
+          ...new Set(candidates.flatMap((item) => item.permissions)),
+        ],
       };
     }),
 

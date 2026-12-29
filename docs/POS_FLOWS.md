@@ -90,6 +90,8 @@ expected_cash = opening_cash
 cash_difference = actual_cash - expected_cash
 ```
 
+Konvensi implementasi: `r_cash_movement.amount` disimpan bertanda — `OPENING`, `CASH_SALE`, dan `CASH_IN` bernilai positif; `CASH_REFUND` dan `CASH_OUT` bernilai negatif. Dengan begitu `expected_cash` sama dengan jumlah seluruh `amount` pada shift tersebut.
+
 Aturan:
 
 - Hanya pemilik shift (kasir) atau Manager/Owner yang dapat menutup.

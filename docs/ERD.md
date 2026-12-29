@@ -63,17 +63,17 @@ Model Better Auth `Account` (kredensial email/password dan OAuth di masa depan).
 
 ### m_outlet
 
-| Kolom                                | Tipe                  | Catatan           |
-| ------------------------------------ | --------------------- | ----------------- |
-| id                                   | uuid PK               |                   |
-| merchant_id                          | uuid FK m_merchant    |                   |
-| code                                 | varchar(20)           | unik per merchant |
-| name                                 | varchar(150)          |                   |
-| address / phone                      |                       | nullable          |
-| is_active                            | boolean default true  |                   |
-| is_default                           | boolean default false |                   |
-| created_at / updated_at / deleted_at |                       |                   |
-| UNIQUE                               | (merchant_id, code)   |                   |
+| Kolom                                | Tipe                                                               | Catatan           |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------- |
+| id                                   | uuid PK                                                            |                   |
+| merchant_id                          | uuid FK m_merchant                                                 |                   |
+| code                                 | varchar(20)                                                        | unik per merchant |
+| name                                 | varchar(150)                                                       |                   |
+| address / phone                      |                                                                    | nullable          |
+| is_active                            | boolean default true                                               |                   |
+| is_default                           | boolean default false                                              |                   |
+| created_at / updated_at / deleted_at |                                                                    |                   |
+| UNIQUE                               | (merchant_id, code); partial unique code WHERE merchant_id IS NULL |                   |
 
 ### m_role
 
@@ -403,9 +403,10 @@ Model Better Auth `Verification` untuk token verifikasi email/reset password.
 | reference_no      | varchar(100)                    | nullable, nomor referensi gateway/transfer |
 | status            | enum payment_status             | COMPLETED/PENDING/FAILED/VOIDED            |
 | paid_at           | timestamptz                     |                                            |
-| idempotency_key   | varchar(100)                    | nullable                                   |
+| idempotency_key   | varchar(100)                    | nullable, unik per outlet                  |
 | created_at        | timestamptz                     |                                            |
 | INDEX             | (outlet_id, paid_at), (sale_id) |                                            |
+| UNIQUE            | (outlet_id, idempotency_key)    |                                            |
 
 ### t_debt
 
@@ -426,39 +427,41 @@ Model Better Auth `Verification` untuk token verifikasi email/reset password.
 
 ### t_debt_payment
 
-| Kolom               | Tipe                     | Catatan  |
-| ------------------- | ------------------------ | -------- |
-| id                  | uuid PK                  |          |
-| merchant_id         | uuid FK                  |          |
-| outlet_id           | uuid FK                  |          |
-| debt_id             | uuid FK t_debt           |          |
-| payment_method_id   | uuid FK m_payment_method |          |
-| amount              | DECIMAL(18,2)            |          |
-| received_by_user_id | uuid FK m_user           |          |
-| notes               | text                     | nullable |
-| paid_at             | timestamptz              |          |
-| idempotency_key     | varchar(100) nullable    |          |
+| Kolom               | Tipe                     | Catatan         |
+| ------------------- | ------------------------ | --------------- |
+| id                  | uuid PK                  |                 |
+| merchant_id         | uuid FK                  |                 |
+| outlet_id           | uuid FK                  |                 |
+| debt_id             | uuid FK t_debt           |                 |
+| payment_method_id   | uuid FK m_payment_method |                 |
+| amount              | DECIMAL(18,2)            |                 |
+| received_by_user_id | uuid FK m_user           |                 |
+| notes               | text                     | nullable        |
+| paid_at             | timestamptz              |                 |
+| idempotency_key     | varchar(100) nullable    | unik per outlet |
 
 ### t_refund
 
-| Kolom                | Tipe                                | Catatan         |
-| -------------------- | ----------------------------------- | --------------- |
-| id                   | uuid PK                             |                 |
-| merchant_id          | uuid FK                             |                 |
-| outlet_id            | uuid FK                             |                 |
-| sale_id              | uuid FK t_sale                      |                 |
-| refund_no            | varchar(50)                         | unik per outlet |
-| type                 | enum refund_type                    | FULL/PARTIAL    |
-| reason               | text                                |                 |
-| subtotal             | DECIMAL(18,2)                       |                 |
-| tax_total            | DECIMAL(18,2)                       |                 |
-| total                | DECIMAL(18,2)                       |                 |
-| restock              | boolean default true                |                 |
-| requested_by_user_id | uuid FK                             |                 |
-| approved_by_user_id  | uuid FK nullable                    |                 |
-| refunded_at          | timestamptz                         |                 |
-| created_at           | timestamptz                         |                 |
-| INDEX                | (sale_id), (outlet_id, refunded_at) |                 |
+| Kolom                | Tipe                                                 | Catatan         |
+| -------------------- | ---------------------------------------------------- | --------------- |
+| id                   | uuid PK                                              |                 |
+| merchant_id          | uuid FK                                              |                 |
+| outlet_id            | uuid FK                                              |                 |
+| sale_id              | uuid FK t_sale                                       |                 |
+| refund_no            | varchar(50)                                          | unik per outlet |
+| type                 | enum refund_type                                     | FULL/PARTIAL    |
+| reason               | text                                                 |                 |
+| subtotal             | DECIMAL(18,2)                                        |                 |
+| tax_total            | DECIMAL(18,2)                                        |                 |
+| total                | DECIMAL(18,2)                                        |                 |
+| restock              | boolean default true                                 |                 |
+| requested_by_user_id | uuid FK                                              |                 |
+| approved_by_user_id  | uuid FK nullable                                     |                 |
+| refunded_at          | timestamptz                                          |                 |
+| idempotency_key      | varchar(100) nullable                                | unik per outlet |
+| created_at           | timestamptz                                          |                 |
+| UNIQUE               | (outlet_id, refund_no), (outlet_id, idempotency_key) |                 |
+| INDEX                | (sale_id), (outlet_id, refunded_at)                  |                 |
 
 ### t_refund_item
 
@@ -560,20 +563,20 @@ Model Better Auth `TwoFactor` untuk TOTP dan backup codes.
 
 ### r_member
 
-| Kolom                   | Tipe                              | Catatan                   |
-| ----------------------- | --------------------------------- | ------------------------- |
-| id                      | uuid PK                           |                           |
-| merchant_id             | uuid FK                           |                           |
-| user_id                 | uuid FK m_user                    |                           |
-| role_id                 | uuid FK m_role                    |                           |
-| outlet_id               | uuid FK m_outlet nullable         | null = akses semua outlet |
-| status                  | enum member_status                | INVITED/ACTIVE/SUSPENDED  |
-| max_discount_percent    | DECIMAL(9,4)                      | nullable                  |
-| invited_by_user_id      | uuid FK nullable                  |                           |
-| joined_at               | timestamptz                       | nullable                  |
-| created_at / updated_at |                                   |                           |
-| UNIQUE                  | (merchant_id, user_id, outlet_id) |                           |
-| INDEX                   | (user_id), (merchant_id)          |                           |
+| Kolom                   | Tipe                                                                                             | Catatan                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------ | ------------------------- |
+| id                      | uuid PK                                                                                          |                           |
+| merchant_id             | uuid FK                                                                                          |                           |
+| user_id                 | uuid FK m_user                                                                                   |                           |
+| role_id                 | uuid FK m_role                                                                                   |                           |
+| outlet_id               | uuid FK m_outlet nullable                                                                        | null = akses semua outlet |
+| status                  | enum member_status                                                                               | INVITED/ACTIVE/SUSPENDED  |
+| max_discount_percent    | DECIMAL(9,4)                                                                                     | nullable                  |
+| invited_by_user_id      | uuid FK nullable                                                                                 |                           |
+| joined_at               | timestamptz                                                                                      | nullable                  |
+| created_at / updated_at |                                                                                                  |                           |
+| UNIQUE                  | (merchant_id, user_id, outlet_id); partial unique (merchant_id, user_id) WHERE outlet_id IS NULL |                           |
+| INDEX                   | (user_id), (merchant_id)                                                                         |                           |
 
 ### r_invitation
 
@@ -595,17 +598,17 @@ Model Better Auth `TwoFactor` untuk TOTP dan backup codes.
 
 ### r_stock_balance
 
-| Kolom        | Tipe                    | Catatan |
-| ------------ | ----------------------- | ------- |
-| id           | uuid PK                 |         |
-| merchant_id  | uuid FK                 |         |
-| outlet_id    | uuid FK                 |         |
-| product_id   | uuid FK                 |         |
-| qty_on_hand  | DECIMAL(18,3) default 0 |         |
-| qty_reserved | DECIMAL(18,3) default 0 |         |
-| updated_at   | timestamptz             |         |
-| UNIQUE       | (outlet_id, product_id) |         |
-| CHECK        | qty_on_hand >= 0        |         |
+| Kolom        | Tipe                                | Catatan |
+| ------------ | ----------------------------------- | ------- |
+| id           | uuid PK                             |         |
+| merchant_id  | uuid FK                             |         |
+| outlet_id    | uuid FK                             |         |
+| product_id   | uuid FK                             |         |
+| qty_on_hand  | DECIMAL(18,3) default 0             |         |
+| qty_reserved | DECIMAL(18,3) default 0             |         |
+| updated_at   | timestamptz                         |         |
+| UNIQUE       | (outlet_id, product_id)             |         |
+| CHECK        | qty_on_hand >= 0, qty_reserved >= 0 |         |
 
 ### r_stock_movement
 

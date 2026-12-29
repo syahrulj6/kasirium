@@ -792,6 +792,7 @@ model Payment {
   shift         Shift?        @relation(fields: [shiftId], references: [id])
   paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
 
+  @@unique([outletId, idempotencyKey])
   @@index([outletId, paidAt])
   @@index([saleId])
   @@map("t_payment")
@@ -840,6 +841,7 @@ model DebtPayment {
   paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
   receivedBy    User          @relation(fields: [receivedByUserId], references: [id])
 
+  @@unique([outletId, idempotencyKey])
   @@index([debtId])
   @@map("t_debt_payment")
 }
@@ -859,6 +861,7 @@ model Refund {
   requestedByUserId String     @map("requested_by_user_id")
   approvedByUserId  String?    @map("approved_by_user_id")
   refundedAt        DateTime   @default(now()) @map("refunded_at")
+  idempotencyKey    String?    @map("idempotency_key")
   createdAt         DateTime   @default(now()) @map("created_at")
 
   merchant    Merchant     @relation(fields: [merchantId], references: [id])
@@ -869,6 +872,7 @@ model Refund {
   items       RefundItem[]
 
   @@unique([outletId, refundNo])
+  @@unique([outletId, idempotencyKey])
   @@index([saleId])
   @@index([outletId, refundedAt])
   @@map("t_refund")

@@ -48,6 +48,70 @@ async function ensureAuthUser(input: {
   return user;
 }
 
+async function ensureOpeningStock(input: {
+  merchantId: string;
+  outletId: string;
+  productId: string;
+  qty: string;
+  createdByUserId: string;
+}) {
+  const existingOpening = await db.stockMovement.findFirst({
+    where: {
+      outletId: input.outletId,
+      productId: input.productId,
+      type: "OPENING",
+      referenceType: "SEED",
+    },
+    select: { id: true },
+  });
+  if (existingOpening) return;
+
+  await db.$transaction(async (tx) => {
+    let balance = await tx.stockBalance.findUnique({
+      where: {
+        outletId_productId: {
+          outletId: input.outletId,
+          productId: input.productId,
+        },
+      },
+    });
+
+    if (!balance) {
+      balance = await tx.stockBalance.create({
+        data: {
+          merchantId: input.merchantId,
+          outletId: input.outletId,
+          productId: input.productId,
+          qtyOnHand: input.qty,
+        },
+      });
+    }
+
+    const movementSum = await tx.stockMovement.aggregate({
+      where: {
+        outletId: input.outletId,
+        productId: input.productId,
+      },
+      _sum: { qty: true },
+    });
+    const openingQty = balance.qtyOnHand.minus(movementSum._sum.qty ?? 0);
+
+    await tx.stockMovement.create({
+      data: {
+        merchantId: input.merchantId,
+        outletId: input.outletId,
+        productId: input.productId,
+        type: "OPENING",
+        qty: openingQty,
+        balanceAfter: balance.qtyOnHand,
+        referenceType: "SEED",
+        notes: "Saldo awal seed",
+        createdByUserId: input.createdByUserId,
+      },
+    });
+  });
+}
+
 async function main() {
   console.log("Seeding permissions...");
   for (const permission of PERMISSIONS) {
@@ -493,17 +557,12 @@ async function main() {
       },
     });
 
-    await db.stockBalance.upsert({
-      where: {
-        outletId_productId: { outletId: outlet.id, productId: product.id },
-      },
-      update: { qtyOnHand: productSeed.stock },
-      create: {
-        merchantId: merchant.id,
-        outletId: outlet.id,
-        productId: product.id,
-        qtyOnHand: productSeed.stock,
-      },
+    await ensureOpeningStock({
+      merchantId: merchant.id,
+      outletId: outlet.id,
+      productId: product.id,
+      qty: productSeed.stock,
+      createdByUserId: admin.id,
     });
   }
 

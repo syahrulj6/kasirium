@@ -1,10 +1,28 @@
 import { createTRPCRouter } from "~/server/trpc/trpc";
 import { authRouter } from "~/modules/auth/router";
 import { rbacRouter } from "~/modules/rbac/router";
+import { merchantRouter } from "~/modules/merchant/router";
+import { staffRouter } from "~/modules/staff/router";
+import { catalogRouter } from "~/modules/catalog/router";
+import { inventoryRouter } from "~/modules/inventory/router";
+import { customerRouter } from "~/modules/customer/router";
+import { shiftRouter } from "~/modules/shift/router";
+import { salesRouter } from "~/modules/sales/router";
+import { debtRouter } from "~/modules/debt/router";
+import { reportingRouter } from "~/modules/reporting/router";
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
   rbac: rbacRouter,
+  merchant: merchantRouter,
+  staff: staffRouter,
+  catalog: catalogRouter,
+  inventory: inventoryRouter,
+  customer: customerRouter,
+  shift: shiftRouter,
+  sales: salesRouter,
+  debt: debtRouter,
+  reporting: reportingRouter,
 });
 
 export type AppRouter = typeof appRouter;

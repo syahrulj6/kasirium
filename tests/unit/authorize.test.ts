@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { findMembershipForScope, hasPermission } from "~/server/auth/authorize";
+import {
+  findMembershipForPermission,
+  findMembershipForScope,
+  findMembershipsForScope,
+  hasPermission,
+} from "~/server/auth/authorize";
 import type { MembershipContext } from "~/server/trpc/context";
 
 const memberships: MembershipContext[] = [
@@ -14,6 +19,7 @@ const memberships: MembershipContext[] = [
     roleCode: "OWNER",
     roleName: "Owner",
     permissions: ["sale.create", "report.view"],
+    maxDiscountPercent: null,
   },
   {
     memberId: "m-cashier",
@@ -25,6 +31,7 @@ const memberships: MembershipContext[] = [
     roleCode: "CASHIER",
     roleName: "Cashier",
     permissions: ["sale.create"],
+    maxDiscountPercent: null,
   },
 ];
 
@@ -36,12 +43,46 @@ describe("authorization helpers", () => {
     expect(membership?.memberId).toBe("m-owner");
   });
 
-  it("finds outlet-scoped membership when outlet matches", () => {
+  it("prefers the exact outlet membership when outlet matches", () => {
     const membership = findMembershipForScope(memberships, {
       merchantId: "merchant-1",
       outletId: "outlet-1",
     });
-    expect(membership?.memberId).toBe("m-owner");
+    expect(membership?.memberId).toBe("m-cashier");
+  });
+
+  it("returns all outlet-compatible memberships for a scope", () => {
+    const scoped = findMembershipsForScope(memberships, {
+      merchantId: "merchant-1",
+      outletId: "outlet-1",
+    });
+    expect(scoped.map((membership) => membership.memberId)).toEqual([
+      "m-owner",
+      "m-cashier",
+    ]);
+  });
+
+  it("checks permissions across all compatible memberships", () => {
+    const reportViewer = findMembershipForPermission(
+      memberships,
+      { merchantId: "merchant-1", outletId: "outlet-1" },
+      "report.view",
+    );
+    expect(reportViewer?.memberId).toBe("m-owner");
+
+    const cashierScoped = findMembershipForPermission(
+      memberships,
+      { merchantId: "merchant-1", outletId: "outlet-1" },
+      "sale.create",
+    );
+    expect(cashierScoped?.memberId).toBe("m-cashier");
+
+    const denied = findMembershipForPermission(
+      memberships,
+      { merchantId: "merchant-1", outletId: "outlet-1" },
+      "sale.void",
+    );
+    expect(denied).toBeUndefined();
   });
 
   it("rejects cashier for another outlet", () => {

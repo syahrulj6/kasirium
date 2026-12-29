@@ -1,7 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import {
+  ArrowRight,
+  ClipboardList,
+  Package,
+  Receipt,
+  ShoppingCart,
+  Users,
+} from "lucide-react";
 
+import { PageHeader } from "~/components/app/page-header";
+import { StatCard } from "~/components/app/stat-card";
+import { StatusBadge } from "~/components/app/status-badge";
+import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -10,107 +22,228 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
+import { formatRupiah } from "~/lib/format";
+import { useActiveMerchant } from "~/modules/auth/use-active-merchant";
 import { api } from "~/trpc/react";
 
 export default function DashboardPage() {
-  const { data, isLoading, error } = api.auth.me.useQuery();
+  const { me, membership, merchantId, outletId, activeOutlet, can } =
+    useActiveMerchant();
 
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Memuat data akun...</p>;
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const summary = api.reporting.summary.useQuery(
+    {
+      merchantId: merchantId ?? "",
+      outletId: outletId ?? undefined,
+      dateFrom: startOfDay.toISOString(),
+    },
+    { enabled: Boolean(merchantId) && can("report.view") },
+  );
+  const currentShift = api.shift.current.useQuery(
+    { merchantId: merchantId ?? "", outletId: outletId ?? undefined },
+    { enabled: Boolean(merchantId && outletId) },
+  );
+
+  if (me.isLoading) {
+    return <div className="h-32 animate-pulse rounded-xl bg-muted" />;
   }
 
-  if (error) {
+  if (me.error) {
     return (
-      <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        Gagal memuat data: {error.message}
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>
+          Gagal memuat data: {me.error.message}
+        </AlertDescription>
+      </Alert>
     );
   }
 
-  if (!data) return null;
+  const mergedMerchants = (me.data?.memberships ?? []).reduce<
+    Array<{
+      merchantId: string;
+      merchantName: string;
+      roleName: string;
+      permissions: number;
+    }>
+  >((acc, item) => {
+    const existing = acc.find((entry) => entry.merchantId === item.merchantId);
+    if (existing) {
+      existing.permissions += item.permissions.length;
+      return acc;
+    }
+    acc.push({
+      merchantId: item.merchantId,
+      merchantName: item.merchantName,
+      roleName: item.roleName,
+      permissions: item.permissions.length,
+    });
+    return acc;
+  }, []);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Foundation Phase 1 siap. Modul POS akan dibangun pada Phase 2–4.
-        </p>
-      </div>
+      <PageHeader
+        title={`Halo, ${me.data?.user.name ?? "Pengguna"}`}
+        description={
+          membership
+            ? `${membership.merchantName} · ${membership.outletName ?? "Semua outlet"}`
+            : "Anda belum terhubung ke merchant."
+        }
+        actions={
+          merchantId && outletId && can("sale.create") ? (
+            <Button asChild>
+              <Link href={`/pos/${outletId}`}>
+                <ShoppingCart className="size-4" />
+                Buka Kasir
+              </Link>
+            </Button>
+          ) : merchantId ? null : (
+            <Button asChild>
+              <Link href="/onboarding">
+                Mulai Onboarding
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          )
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Akun</CardTitle>
-          <CardDescription>Informasi user yang sedang login.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
-          <div>
-            <span className="text-muted-foreground">Nama: </span>
-            {data.user.name}
-          </div>
-          <div>
-            <span className="text-muted-foreground">Email: </span>
-            {data.user.email}
-          </div>
-          <div>
-            <span className="text-muted-foreground">Username: </span>
-            {data.user.username ?? "-"}
-          </div>
-          <div>
-            <span className="text-muted-foreground">MFA: </span>
-            {data.user.twoFactorEnabled ? "Aktif" : "Nonaktif"}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div>
-            <CardTitle>Merchant & Outlet</CardTitle>
+      {!merchantId ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Belum ada merchant</CardTitle>
             <CardDescription>
-              Membership dan permission aktif dari RBAC.
+              Buat merchant dan outlet pertama untuk mulai menggunakan Kasirium.
             </CardDescription>
-          </div>
-          <Button asChild size="sm" variant="outline">
-            <Link href="/dashboard/account/security">Atur Keamanan</Link>
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {data.memberships.length === 0 ? (
-            <div className="space-y-3 text-sm">
-              <p className="text-muted-foreground">
-                Anda belum terhubung ke merchant mana pun.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/onboarding">Mulai Onboarding</Link>
+          </CardHeader>
+          <CardContent>
+            {mergedMerchants.length === 0 && (
+              <Button asChild>
+                <Link href="/onboarding">Buat Merchant</Link>
               </Button>
-            </div>
-          ) : (
-            data.memberships.map((membership) => (
-              <div
-                key={membership.memberId}
-                className="rounded-lg border p-4 text-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">{membership.merchantName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {membership.outletName ?? "Semua outlet"} ·{" "}
-                      {membership.roleName} ({membership.roleCode})
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
-                    {membership.permissions.length} permission
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Omzet hari ini"
+              value={formatRupiah(Number(summary.data?.netRevenue ?? 0))}
+              hint={
+                summary.data
+                  ? `${summary.data.transactionCount} transaksi`
+                  : "Hanya untuk pengguna dengan akses laporan"
+              }
+            />
+            <StatCard
+              label="Rata-rata transaksi"
+              value={formatRupiah(
+                Number(summary.data?.averageTransaction ?? 0),
+              )}
+              hint={`Refund ${formatRupiah(Number(summary.data?.refundTotal ?? 0))}`}
+            />
+            <StatCard
+              label="Shift"
+              value={
+                currentShift.data ? (
+                  <span className="text-base">Sedang aktif</span>
+                ) : (
+                  <span className="text-base text-muted-foreground">
+                    Tidak ada
                   </span>
-                </div>
-                <p className="mt-3 text-xs break-words text-muted-foreground">
-                  {membership.permissions.join(", ")}
-                </p>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+                )
+              }
+              hint={
+                currentShift.data
+                  ? `Modal ${formatRupiah(Number(currentShift.data.openingCash))}`
+                  : "Buka shift di menu Shift"
+              }
+            />
+            <StatCard
+              label="Outlet aktif"
+              value={activeOutlet?.name ?? "-"}
+              hint={membership ? `Role ${membership.roleName}` : undefined}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Akses Cepat</CardTitle>
+                <CardDescription>
+                  Menu yang paling sering dipakai.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-2">
+                {outletId && can("sale.create") && (
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href={`/pos/${outletId}`}>
+                      <ShoppingCart className="size-4" />
+                      Kasir
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild variant="outline" className="justify-start">
+                  <Link href="/dashboard/shifts">
+                    <ClipboardList className="size-4" />
+                    Shift
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="justify-start">
+                  <Link href="/dashboard/sales">
+                    <Receipt className="size-4" />
+                    Penjualan
+                  </Link>
+                </Button>
+                {can("catalog.write") && (
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/dashboard/catalog/products">
+                      <Package className="size-4" />
+                      Produk
+                    </Link>
+                  </Button>
+                )}
+                {can("customer.manage") && (
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/dashboard/customers">
+                      <Users className="size-4" />
+                      Pelanggan
+                    </Link>
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Membership & Akses</CardTitle>
+                <CardDescription>
+                  Merchant yang dapat Anda akses.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {mergedMerchants.map((entry) => (
+                  <div
+                    key={entry.merchantId}
+                    className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-medium">{entry.merchantName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {entry.roleName}
+                      </p>
+                    </div>
+                    <StatusBadge status="ACTIVE" />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
     </div>
   );
 }

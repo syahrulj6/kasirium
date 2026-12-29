@@ -9,8 +9,9 @@
     "pnpm": ">=12"
   },
   "scripts": {
-    "build": "next build",
+    "build": "node scripts/check-node.mjs && next build",
     "check": "pnpm lint && pnpm typecheck",
+    "check:node": "node scripts/check-node.mjs",
     "db:generate": "prisma generate",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate": "prisma migrate deploy",
@@ -18,7 +19,7 @@
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "db:backup": "sh scripts/backup_db.sh",
-    "dev": "next dev -p 4000",
+    "dev": "node scripts/check-node.mjs && next dev -p 4000",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,md,mdx,json,css}\" --cache",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,md,mdx,json,css}\" --cache",
     "lint": "eslint .",
@@ -27,12 +28,12 @@
     "prepare": "husky",
     "preview": "next build && next start -p 4000",
     "start": "next start -p 4000",
-    "test": "vitest run",
-    "test:unit": "vitest run --project unit",
-    "test:component": "vitest run --project component",
-    "test:integration": "vitest run --project integration",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
+    "test": "node scripts/check-node.mjs && vitest run",
+    "test:unit": "node scripts/check-node.mjs && vitest run --project unit",
+    "test:component": "node scripts/check-node.mjs && vitest run --project component",
+    "test:integration": "node scripts/check-node.mjs && vitest run --project integration",
+    "test:coverage": "node scripts/check-node.mjs && vitest run --coverage",
+    "test:e2e": "node scripts/check-node.mjs && playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

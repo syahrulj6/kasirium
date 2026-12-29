@@ -3,17 +3,27 @@ import superjson from "superjson";
 import { z } from "zod";
 
 import { logger } from "~/server/logger";
-import { findMembershipForScope, hasPermission } from "~/server/auth/authorize";
+import {
+  findMembershipForPermission,
+  findMembershipForScope,
+  findMembershipsForScope,
+} from "~/server/auth/authorize";
 import type { PermissionCode } from "~/server/auth/permissions";
+import { AppError, appErrorToTRPCError } from "~/server/errors";
+import { MemoryRateLimiter, getClientIp } from "~/server/trpc/rate-limit";
 import type { TRPCContext } from "~/server/trpc/context";
 
 const t = initTRPC.context<TRPCContext>().create({
   transformer: superjson,
   errorFormatter({ shape, error }) {
+    const appError = error.cause instanceof AppError ? error.cause : undefined;
     return {
       ...shape,
       data: {
         ...shape.data,
+        httpStatus: appError?.httpStatus ?? shape.data.httpStatus,
+        appCode: appError?.code ?? null,
+        details: appError?.details ?? null,
         zodError:
           error.cause instanceof z.ZodError ? error.cause.flatten() : null,
       },
@@ -24,28 +34,20 @@ const t = initTRPC.context<TRPCContext>().create({
 export const createTRPCRouter = t.router;
 export const createCallerFactory = t.createCallerFactory;
 
-const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = process.env.NODE_ENV === "production" ? 120 : 300;
+const rateLimitStore = new MemoryRateLimiter({
+  maxRequests: process.env.NODE_ENV === "production" ? 120 : 300,
+});
 
 const rateLimitMiddleware = t.middleware(async ({ ctx, next, path }) => {
-  const requestHeaders = ctx.headers;
-  const forwarded = requestHeaders?.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() ?? "unknown";
-  const now = Date.now();
-  const entry = rateLimitStore.get(ip);
+  const ip = getClientIp(ctx.headers);
+  const result = rateLimitStore.check(ip);
 
-  if (!entry || entry.resetAt <= now) {
-    rateLimitStore.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-  } else {
-    entry.count += 1;
-    if (entry.count > RATE_LIMIT_MAX) {
-      logger.warn({ path, ip }, "tRPC rate limit exceeded");
-      throw new TRPCError({
-        code: "TOO_MANY_REQUESTS",
-        message: "Rate limit exceeded",
-      });
-    }
+  if (!result.allowed) {
+    logger.warn({ path, ip }, "tRPC rate limit exceeded");
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: "Rate limit exceeded",
+    });
   }
 
   return next();
@@ -78,7 +80,18 @@ const requireAuthMiddleware = t.middleware(({ ctx, next }) => {
   });
 });
 
+const appErrorMiddleware = t.middleware(async ({ next }) => {
+  const result = await next();
+
+  if (!result.ok && result.error.cause instanceof AppError) {
+    throw appErrorToTRPCError(result.error.cause);
+  }
+
+  return result;
+});
+
 export const publicProcedure = t.procedure
+  .use(appErrorMiddleware)
   .use(rateLimitMiddleware)
   .use(timingMiddleware);
 
@@ -89,22 +102,43 @@ export const permissionScopeSchema = z.object({
   outletId: z.uuid().optional(),
 });
 
+export const outletScopeSchema = permissionScopeSchema.extend({
+  outletId: z.uuid(),
+});
+
 export type PermissionScope = z.infer<typeof permissionScopeSchema>;
 
-export function permissionProcedure(permission: PermissionCode) {
+function scopedMembershipProcedure(permission?: PermissionCode) {
   return protectedProcedure
     .input(permissionScopeSchema)
     .use(async ({ ctx, input, next }) => {
-      const membership = findMembershipForScope(ctx.memberships, input);
+      const candidates = findMembershipsForScope(ctx.memberships, input);
 
-      if (!membership) {
+      if (candidates.length === 0) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Anda bukan anggota aktif merchant/outlet ini",
         });
       }
 
-      if (!hasPermission(membership, permission)) {
+      if (!permission) {
+        const membership = findMembershipForScope(ctx.memberships, input);
+        if (!membership) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Anda bukan anggota aktif merchant/outlet ini",
+          });
+        }
+        return next({ ctx: { ...ctx, membership } });
+      }
+
+      const membership = findMembershipForPermission(
+        ctx.memberships,
+        input,
+        permission,
+      );
+
+      if (!membership) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: `Permission tidak cukup: ${permission}`,
@@ -113,6 +147,71 @@ export function permissionProcedure(permission: PermissionCode) {
 
       return next({
         ctx: { ...ctx, membership },
+      });
+    });
+}
+
+export const scopedProcedure = scopedMembershipProcedure();
+
+export function permissionProcedure(permission: PermissionCode) {
+  return scopedMembershipProcedure(permission);
+}
+
+export function merchantProcedure(permission: PermissionCode) {
+  return scopedMembershipProcedure(permission);
+}
+
+export function outletProcedure(permission: PermissionCode) {
+  return protectedProcedure
+    .input(outletScopeSchema)
+    .use(async ({ ctx, input, next }) => {
+      const candidates = findMembershipsForScope(ctx.memberships, input);
+
+      if (candidates.length === 0) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Anda bukan anggota aktif merchant/outlet ini",
+        });
+      }
+
+      const membership = findMembershipForPermission(
+        ctx.memberships,
+        input,
+        permission,
+      );
+
+      if (!membership) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: `Permission tidak cukup: ${permission}`,
+        });
+      }
+
+      const outlet = await ctx.db.outlet.findFirst({
+        where: {
+          id: input.outletId,
+          merchantId: input.merchantId,
+          deletedAt: null,
+        },
+        select: { id: true, name: true, code: true, isActive: true },
+      });
+
+      if (!outlet) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Outlet tidak ditemukan",
+        });
+      }
+
+      if (!outlet.isActive) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Outlet tidak aktif",
+        });
+      }
+
+      return next({
+        ctx: { ...ctx, membership, outlet },
       });
     });
 }

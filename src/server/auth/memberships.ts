@@ -10,6 +10,7 @@ export type MembershipContext = {
   roleCode: string;
   roleName: string;
   permissions: string[];
+  maxDiscountPercent: string | null;
 };
 
 export async function loadMembershipsForUser(
@@ -55,5 +56,6 @@ export async function loadMembershipsForUser(
     roleCode: member.role.code,
     roleName: member.role.name,
     permissions: member.role.rolePermissions.map((rp) => rp.permission.code),
+    maxDiscountPercent: member.maxDiscountPercent?.toString() ?? null,
   }));
 }

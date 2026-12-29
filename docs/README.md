@@ -15,7 +15,10 @@ Dokumen acuan sebelum dan selama refactor v2 (schema `m_`/`t_`/`r_`, App Router,
 - **Phase 0 — Selesai:** dokumentasi PRD, arsitektur, ERD, billing, dan alur POS.
 - **Phase 0.5 — Selesai:** upgrade tech stack (Node 24 LTS, pnpm 12, Next 16.5, React 19.3, TypeScript 6, Prisma 7.10, Zod 4, tRPC 11.37, ESLint 9 flat config, Vitest 5, Playwright, pino/Sentry, adapter email, pg-boss, CI Node 24).
 - **Phase 1 — Selesai:** clean cutover ke App Router, schema `m_`/`t_`/`r_` + baseline migration, seed RBAC/plan/feature/demo tenant, Better Auth (session, verifikasi email, reset password, TOTP + backup codes), tRPC fetch handler + permission guard, halaman auth/dashboard/security, test & e2e.
-- **Phase 2 — Berikutnya:** modul Merchant/Outlet/Member, katalog produk & kategori, inventori ledger per outlet.
+- **Phase 2 — Selesai:** fondasi `AppError`/audit/activity/storage, modul Merchant & Outlet (onboarding, pengaturan, outlet), Staf & undangan (invite/accept/role/remove), Katalog (kategori, produk, gambar, stok awal), Inventori (saldo & ledger penyesuaian), halaman dashboard terkait.
+- **Phase 3 — Selesai:** pelanggan, shift (buka/tutup + kas seharusnya), checkout penjualan (pajak inklusif/eksklusif, diskon, split payment, kredit/piutang, idempotency, nomor struk), void & refund dengan pemulihan stok, pembayaran piutang, laporan inti, halaman dashboard terkait + layar kasir dasar `/pos/[outletId]`.
+- **Phase 4a — Selesai:** overhaul UI/UX — design tokens semantik, komponen bersama (PageHeader, DataTable, StatusBadge, Dialog, ConfirmDialog, Tabs), app shell sidebar + topbar responsif dengan switcher merchant/outlet, layout POS fullscreen, dan refactor seluruh halaman dashboard/auth/onboarding/POS.
+- **Phase 4 — Berikutnya:** laporan lanjutan/export, billing manual + entitlement, penyempurnaan lanjutan.
 
 ## Keputusan yang Disepakati
 
