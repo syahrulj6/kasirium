@@ -138,3 +138,40 @@ export async function saveProductImage(input: {
   const driver = getStorageDriver();
   return driver.put(key, buffer, input.mimeType);
 }
+
+export const MAX_BILLING_PROOF_BYTES = 4 * 1024 * 1024;
+
+const PROOF_MIME_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+
+export async function saveBillingProof(input: {
+  merchantId: string;
+  base64: string;
+  mimeType: string;
+}): Promise<StoredFile> {
+  const extension = PROOF_MIME_EXTENSIONS[input.mimeType.toLowerCase()];
+  if (!extension) {
+    throw new Error("Format bukti tidak didukung (JPG, PNG, WEBP, atau PDF)");
+  }
+
+  const rawBase64 = input.base64.includes(",")
+    ? input.base64.slice(input.base64.indexOf(",") + 1)
+    : input.base64;
+  const buffer = Buffer.from(rawBase64, "base64");
+
+  if (buffer.length === 0) {
+    throw new Error("File bukti kosong");
+  }
+  if (buffer.length > MAX_BILLING_PROOF_BYTES) {
+    throw new Error("Ukuran bukti maksimal 4MB");
+  }
+
+  const key = `billing-proofs/${input.merchantId}/${crypto.randomUUID()}.${extension}`;
+  const driver = getStorageDriver();
+  return driver.put(key, buffer, input.mimeType);
+}

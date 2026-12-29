@@ -106,6 +106,8 @@ DRAFT -> OPEN -> PAID
    - Tolak → payment `FAILED` dengan alasan; invoice tetap `OPEN`.
 5. Semua aksi admin tercatat di `r_audit_log` (actor, before/after).
 
+Catatan implementasi v2: verifikasi admin menggunakan flag `m_user.is_platform_admin` (`platformAdminProcedure`), bukan permission merchant, agar owner merchant tidak otomatis dapat memverifikasi pembayaran.
+
 Endpoint internal (tRPC):
 
 - Merchant: `billing.getPlans`, `billing.getSubscription`, `billing.createInvoice`, `billing.submitManualPayment`, `billing.listInvoices`.
@@ -115,7 +117,7 @@ Endpoint internal (tRPC):
 
 - Route: `POST /api/webhooks/billing/[provider]`.
 - Body mentah disimpan; signature diverifikasi memakai secret per provider.
-- Idempotensi: `provider_event_id` unik (tabel `t_billing_webhook_event` atau kolom unik pada payment); event duplikat diabaikan.
+- Idempotensi: `provider_event_id` unik pada tabel `t_billing_webhook_event` (`provider`, `provider_event_id`), event duplikat diabaikan.
 - Handler memverifikasi nominal, invoice, dan status sebelum mengubah state.
 - Respons selalu `2xx` untuk event yang valid/sudah diproses agar provider tidak retry tak perlu; error internal dicatat dan dibalas `5xx` bila perlu retry.
 - Tidak bergantung pada session/cookie; autentikasi hanya signature provider.

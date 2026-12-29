@@ -1233,3 +1233,18 @@ model Notification {
   @@index([merchantId, userId, readAt])
   @@map("r_notification")
 }
+
+model BillingWebhookEvent {
+  id              String    @id @default(uuid())
+  provider        String
+  providerEventId String    @map("provider_event_id")
+  eventType       String    @map("event_type")
+  payload         Json
+  processedAt     DateTime? @map("processed_at")
+  error           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([provider, providerEventId])
+  @@index([provider, processedAt])
+  @@map("t_billing_webhook_event")
+}

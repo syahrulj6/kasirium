@@ -36,6 +36,7 @@ export function DashboardShell({
 }) {
   const router = useRouter();
   const {
+    me,
     memberships,
     membership,
     merchantId,
@@ -45,6 +46,7 @@ export function DashboardShell({
     selectOutlet,
     can,
   } = useActiveMerchant();
+  const isPlatformAdmin = me.data?.user.isPlatformAdmin ?? false;
   const [mobileOpen, setMobileOpen] = useState(false);
   const posHref = activeOutlet
     ? `/pos/${activeOutlet.id}`
@@ -77,7 +79,11 @@ export function DashboardShell({
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <NavLinks can={can} posHref={posHref} />
+          <NavLinks
+            can={can}
+            posHref={posHref}
+            isPlatformAdmin={isPlatformAdmin}
+          />
         </div>
       </aside>
 
@@ -104,6 +110,7 @@ export function DashboardShell({
                 <NavLinks
                   can={can}
                   posHref={posHref}
+                  isPlatformAdmin={isPlatformAdmin}
                   onNavigate={() => setMobileOpen(false)}
                 />
               </div>

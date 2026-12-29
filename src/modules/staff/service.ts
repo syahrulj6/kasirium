@@ -7,6 +7,7 @@ import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { sendMail } from "~/server/email/mailer";
 import { logger } from "~/server/logger";
+import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
 import type { InviteMemberInput } from "~/modules/staff/schemas";
 
 function hashToken(token: string): string {
@@ -96,6 +97,11 @@ export async function createInvitation(params: {
 }) {
   const { merchantId, callerRoleCode, userId, headers, input } = params;
   const email = input.email.trim().toLowerCase();
+  await assertWritable(merchantId);
+  const memberCount = await db.member.count({
+    where: { merchantId, status: "ACTIVE" },
+  });
+  await assertLimit(merchantId, "member_limit", memberCount, 1);
 
   const result = await withTransaction(async (tx) => {
     const role = await tx.role.findFirst({
@@ -238,6 +244,7 @@ export async function revokeInvitation(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const invitation = await tx.invitation.findFirst({
       where: { id: params.invitationId, merchantId: params.merchantId },
@@ -354,6 +361,11 @@ export async function acceptInvitation(params: {
         },
       });
     } else {
+      await assertWritable(invitation.merchantId);
+      const memberCount = await tx.member.count({
+        where: { merchantId: invitation.merchantId, status: "ACTIVE" },
+      });
+      await assertLimit(invitation.merchantId, "member_limit", memberCount, 1);
       await tx.member.create({
         data: {
           merchantId: invitation.merchantId,
@@ -412,6 +424,7 @@ export async function updateMemberRole(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const member = await tx.member.findFirst({
       where: { id: params.memberId, merchantId: params.merchantId },
@@ -496,6 +509,7 @@ export async function removeMember(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const member = await tx.member.findFirst({
       where: { id: params.memberId, merchantId: params.merchantId },

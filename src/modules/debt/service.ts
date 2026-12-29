@@ -6,6 +6,7 @@ import {
 } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertWritable } from "~/modules/billing/entitlement";
 import { roundMoney } from "~/modules/sales/calculator";
 
 const D = Prisma.Decimal;
@@ -145,6 +146,7 @@ export async function payDebt(params: {
   };
 }) {
   const { merchantId, outletId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     if (input.idempotencyKey) {

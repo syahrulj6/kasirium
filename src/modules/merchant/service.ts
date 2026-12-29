@@ -7,6 +7,7 @@ import {
 } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
 import { createStockBalancesForOutlet } from "~/modules/inventory/service";
 import type {
   OnboardingInput,
@@ -199,6 +200,7 @@ export async function updateMerchant(params: {
 }) {
   const { merchantId, userId, headers, input } = params;
   if (input.timezone) assertTimezone(input.timezone);
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const existing = await tx.merchant.findFirst({
@@ -299,6 +301,11 @@ export async function createOutlet(params: {
   };
 }) {
   const { merchantId, userId, headers, input } = params;
+  await assertWritable(merchantId);
+  const currentOutletCount = await db.outlet.count({
+    where: { merchantId, deletedAt: null },
+  });
+  await assertLimit(merchantId, "outlet_limit", currentOutletCount, 1);
 
   return withTransaction(async (tx) => {
     const code = input.code.trim().toUpperCase();
@@ -371,6 +378,7 @@ export async function updateOutlet(params: {
   };
 }) {
   const { merchantId, outletId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const existing = await tx.outlet.findFirst({
@@ -425,6 +433,7 @@ export async function archiveOutlet(params: {
   headers: Headers;
 }) {
   const { merchantId, outletId, userId, headers } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const existing = await tx.outlet.findFirst({

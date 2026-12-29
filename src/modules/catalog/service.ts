@@ -3,6 +3,7 @@ import { db } from "~/server/db";
 import { withTransaction } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertWritable } from "~/modules/billing/entitlement";
 import {
   applyInitialStock,
   createStockBalancesForProduct,
@@ -50,6 +51,7 @@ export async function createCategory(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     if (params.outletId) {
       const outlet = await tx.outlet.findFirst({
@@ -116,6 +118,7 @@ export async function updateCategory(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const existing = await tx.category.findFirst({
       where: { id: params.categoryId, merchantId: params.merchantId },
@@ -315,6 +318,7 @@ export async function createProduct(params: {
   input: CreateProductInput;
 }) {
   const { merchantId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     await assertCategoryAndTax(tx, {
@@ -438,6 +442,7 @@ export async function updateProduct(params: {
   input: UpdateProductInput;
 }) {
   const { merchantId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const existing = await tx.product.findFirst({
@@ -554,6 +559,7 @@ export async function archiveProduct(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const existing = await tx.product.findFirst({
       where: {
@@ -639,6 +645,7 @@ export async function createTax(params: {
     isDefault: boolean;
   };
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     if (params.input.isDefault) {
       await tx.tax.updateMany({
@@ -688,6 +695,7 @@ export async function updateTax(params: {
     isActive?: boolean;
   };
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const existing = await tx.tax.findFirst({
       where: { id: params.taxId, merchantId: params.merchantId },
@@ -757,6 +765,7 @@ export async function uploadProductImage(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   const product = await db.product.findFirst({
     where: {
       id: params.productId,

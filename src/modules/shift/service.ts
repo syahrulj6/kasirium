@@ -6,6 +6,7 @@ import {
 } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertWritable } from "~/modules/billing/entitlement";
 
 const D = Prisma.Decimal;
 
@@ -63,6 +64,7 @@ export async function openShift(params: {
   input: { openingCash: string; notes?: string };
 }) {
   const { merchantId, outletId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const existing = await tx.shift.findFirst({

@@ -217,6 +217,13 @@ async function main() {
       unit: null,
       description: "Prioritas dukungan pelanggan",
     },
+    {
+      code: "custom_role",
+      name: "Role Kustom",
+      type: "BOOLEAN" as const,
+      unit: null,
+      description: "Role kustom per merchant",
+    },
   ];
 
   for (const feature of features) {
@@ -253,6 +260,7 @@ async function main() {
         report_export: { enabled: false, limitValue: null },
         audit_log: { enabled: false, limitValue: null },
         priority_support: { enabled: false, limitValue: null },
+        custom_role: { enabled: false, limitValue: null },
       },
     },
     {
@@ -272,6 +280,7 @@ async function main() {
         report_export: { enabled: true, limitValue: null },
         audit_log: { enabled: false, limitValue: null },
         priority_support: { enabled: false, limitValue: null },
+        custom_role: { enabled: false, limitValue: null },
       },
     },
     {
@@ -291,6 +300,7 @@ async function main() {
         report_export: { enabled: true, limitValue: null },
         audit_log: { enabled: true, limitValue: null },
         priority_support: { enabled: true, limitValue: null },
+        custom_role: { enabled: true, limitValue: null },
       },
     },
   ] as const;

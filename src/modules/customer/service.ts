@@ -3,6 +3,7 @@ import { db } from "~/server/db";
 import { withTransaction } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertWritable } from "~/modules/billing/entitlement";
 import type {
   CreateCustomerInput,
   UpdateCustomerInput,
@@ -93,6 +94,7 @@ export async function createCustomer(params: {
   headers: Headers;
   input: CreateCustomerInput;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const customer = await tx.customer.create({
       data: {
@@ -137,6 +139,7 @@ export async function updateCustomer(params: {
   headers: Headers;
   input: UpdateCustomerInput;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const existing = await tx.customer.findFirst({
       where: {
@@ -212,6 +215,7 @@ export async function archiveCustomer(params: {
   userId: string;
   headers: Headers;
 }) {
+  await assertWritable(params.merchantId);
   return withTransaction(async (tx) => {
     const existing = await tx.customer.findFirst({
       where: {

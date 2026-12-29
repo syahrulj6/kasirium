@@ -68,6 +68,30 @@ test("sidebar navigation and POS layout work for seeded admin", async ({
   await expect(page.getByRole("button", { name: /^Checkout/ })).toBeVisible();
 });
 
+test("billing pages render for seeded owner and platform admin", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("admin@local.test");
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Masuk" }).click();
+  await page.waitForURL("**/dashboard");
+
+  await page.goto("/dashboard/billing");
+  await expect(
+    page.getByRole("heading", { name: "Billing & Langganan" }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Pilihan Plan" }),
+  ).toBeVisible();
+
+  await page.goto("/dashboard/admin/billing");
+  await expect(
+    page.getByRole("heading", { name: "Admin Billing", exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Pembayaran/ })).toBeVisible();
+});
+
 test("phase 3 dashboard pages render for seeded admin", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("admin@local.test");

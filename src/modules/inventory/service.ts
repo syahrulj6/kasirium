@@ -4,6 +4,7 @@ import { withTransaction } from "~/server/db/transaction";
 import { db } from "~/server/db";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { assertWritable } from "~/modules/billing/entitlement";
 import type {
   AdjustStockInput,
   ListMovementsInput,
@@ -401,6 +402,7 @@ export async function adjustStock(params: {
   input: AdjustStockInput;
 }) {
   const { merchantId, outletId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const product = await tx.product.findFirst({

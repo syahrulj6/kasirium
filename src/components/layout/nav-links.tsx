@@ -9,6 +9,7 @@ import {
   ClipboardList,
   CreditCard,
   LayoutDashboard,
+  Landmark,
   Package,
   Receipt,
   Settings,
@@ -29,6 +30,7 @@ export type NavItem = {
   label: string;
   icon: ComponentType<{ className?: string }>;
   permission?: string;
+  adminOnly?: boolean;
 };
 
 export type NavGroup = {
@@ -112,6 +114,18 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: "report.view",
       },
       {
+        href: "/dashboard/billing",
+        label: "Billing",
+        icon: Landmark,
+        permission: "billing.view",
+      },
+      {
+        href: "/dashboard/admin/billing",
+        label: "Admin Billing",
+        icon: CreditCard,
+        adminOnly: true,
+      },
+      {
         href: "/dashboard/settings",
         label: "Pengaturan",
         icon: Settings,
@@ -129,10 +143,12 @@ export const NAV_GROUPS: NavGroup[] = [
 export function NavLinks({
   can,
   posHref,
+  isPlatformAdmin = false,
   onNavigate,
 }: {
   can: (permission: string) => boolean;
   posHref?: string;
+  isPlatformAdmin?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -141,6 +157,7 @@ export function NavLinks({
     <nav className="space-y-5">
       {NAV_GROUPS.map((group) => {
         const items = group.items.filter((item) => {
+          if (item.adminOnly) return isPlatformAdmin;
           if (!item.permission) return true;
           if (item.href === "/pos") return true;
           return can(item.permission);

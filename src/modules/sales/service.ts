@@ -6,6 +6,8 @@ import {
 } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { getMonthRange } from "~/lib/timezone";
+import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
 import {
   consumeStockForSale,
   restockForSale,
@@ -233,6 +235,19 @@ export async function createSale(params: {
       where: { id: merchantId },
       select: { requireShift: true, timezone: true },
     });
+
+    await assertWritable(merchantId);
+    const { start: monthStart, end: monthEnd } = getMonthRange(
+      merchant.timezone,
+    );
+    const currentMonthSales = await tx.sale.count({
+      where: {
+        merchantId,
+        status: { not: "VOID" },
+        soldAt: { gte: monthStart, lt: monthEnd },
+      },
+    });
+    await assertLimit(merchantId, "sale_monthly_limit", currentMonthSales, 1);
 
     const shift = await tx.shift.findFirst({
       where: { outletId: outlet.id, cashierUserId: userId, status: "OPEN" },
@@ -750,6 +765,7 @@ export async function voidSale(params: {
   headers: Headers;
 }) {
   const { merchantId, saleId, reason, userId, headers } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     const sale = await tx.sale.findFirst({
@@ -895,6 +911,7 @@ export async function refundSale(params: {
   input: RefundSaleInput;
 }) {
   const { merchantId, userId, headers, input } = params;
+  await assertWritable(merchantId);
 
   return withTransaction(async (tx) => {
     if (input.idempotencyKey) {

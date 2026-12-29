@@ -97,6 +97,18 @@ export const publicProcedure = t.procedure
 
 export const protectedProcedure = publicProcedure.use(requireAuthMiddleware);
 
+export const platformAdminProcedure = protectedProcedure.use(
+  ({ ctx, next }) => {
+    if (!ctx.user.isPlatformAdmin) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Hanya admin platform yang dapat mengakses endpoint ini",
+      });
+    }
+    return next({ ctx });
+  },
+);
+
 export const permissionScopeSchema = z.object({
   merchantId: z.uuid(),
   outletId: z.uuid().optional(),

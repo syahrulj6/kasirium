@@ -1,4 +1,5 @@
 import { Prisma } from "~/generated/prisma/client";
+import { toCsv } from "~/lib/csv";
 import { db } from "~/server/db";
 import { AppError } from "~/server/errors";
 
@@ -206,6 +207,136 @@ export async function getSalesByProduct(params: {
       transactionCount: item._count?._all ?? 0,
     }))
     .sort((a, b) => Number(b.lineTotal) - Number(a.lineTotal));
+}
+
+export async function exportReportCsv(params: {
+  merchantId: string;
+  allowedOutletIds: string[] | null;
+  input: RangeInput & { type: "sales" | "products" | "payments" | "inventory" };
+}) {
+  const outletFilter = resolveOutletFilter(params);
+  const dateWhere = buildDateWhere(params.input);
+  const { merchantId } = params;
+
+  if (params.input.type === "sales") {
+    const sales = await db.sale.findMany({
+      where: {
+        merchantId,
+        ...(outletFilter ? { outletId: outletFilter } : {}),
+        ...(dateWhere ? { soldAt: dateWhere } : {}),
+      },
+      include: {
+        outlet: { select: { name: true } },
+        cashier: { select: { name: true } },
+        customer: { select: { name: true } },
+      },
+      orderBy: { soldAt: "desc" },
+    });
+    const rows = sales.map((sale) => ({
+      receiptNo: sale.receiptNo,
+      soldAt: sale.soldAt.toISOString(),
+      outlet: sale.outlet.name,
+      cashier: sale.cashier.name,
+      customer: sale.customer?.name ?? "",
+      status: sale.status,
+      subtotal: sale.subtotal.toString(),
+      discountTotal: sale.discountTotal.toString(),
+      taxTotal: sale.taxTotal.toString(),
+      total: sale.total.toString(),
+      paidTotal: sale.paidTotal.toString(),
+    }));
+    return {
+      filename: `laporan-penjualan.csv`,
+      content: toCsv(rows, [
+        "receiptNo",
+        "soldAt",
+        "outlet",
+        "cashier",
+        "customer",
+        "status",
+        "subtotal",
+        "discountTotal",
+        "taxTotal",
+        "total",
+        "paidTotal",
+      ]),
+    };
+  }
+
+  if (params.input.type === "products") {
+    const items = await getSalesByProduct({
+      merchantId,
+      allowedOutletIds: params.allowedOutletIds,
+      input: params.input,
+    });
+    return {
+      filename: `laporan-produk.csv`,
+      content: toCsv(items, [
+        "productName",
+        "qtySold",
+        "qtyRefunded",
+        "lineTotal",
+        "transactionCount",
+      ]),
+    };
+  }
+
+  if (params.input.type === "payments") {
+    const items = await getSalesByPaymentMethod({
+      merchantId,
+      allowedOutletIds: params.allowedOutletIds,
+      input: params.input,
+    });
+    return {
+      filename: `laporan-metode-bayar.csv`,
+      content: toCsv(items, [
+        "code",
+        "name",
+        "paymentTotal",
+        "refundTotal",
+        "netTotal",
+      ]),
+    };
+  }
+
+  const balances = await db.stockBalance.findMany({
+    where: {
+      merchantId,
+      ...(outletFilter ? { outletId: outletFilter } : {}),
+      product: { deletedAt: null },
+    },
+    include: {
+      product: {
+        select: { name: true, sku: true, unit: true, minStock: true },
+      },
+      outlet: { select: { name: true, code: true } },
+    },
+    orderBy: [{ outlet: { name: "asc" } }, { product: { name: "asc" } }],
+  });
+
+  return {
+    filename: `laporan-inventori.csv`,
+    content: toCsv(
+      balances.map((balance) => ({
+        outletCode: balance.outlet.code,
+        outletName: balance.outlet.name,
+        sku: balance.product.sku,
+        productName: balance.product.name,
+        unit: balance.product.unit,
+        qtyOnHand: balance.qtyOnHand.toString(),
+        minStock: balance.product.minStock.toString(),
+      })),
+      [
+        "outletCode",
+        "outletName",
+        "sku",
+        "productName",
+        "unit",
+        "qtyOnHand",
+        "minStock",
+      ],
+    ),
+  };
 }
 
 export async function getSalesByCashier(params: {
