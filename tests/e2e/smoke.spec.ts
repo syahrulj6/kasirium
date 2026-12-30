@@ -32,6 +32,9 @@ test("seeded admin can log in, see RBAC membership, and log out", async ({
   await page.getByRole("button", { name: "Masuk" }).click();
 
   await page.waitForURL("**/dashboard");
+  await page
+    .getByLabel("Pilih merchant")
+    .waitFor({ state: "visible", timeout: 15_000 });
   await expect(page.getByLabel("Pilih merchant")).toContainText("Demo Warung");
   await expect(
     page.getByRole("main").getByText("Owner", { exact: true }).first(),
@@ -105,12 +108,17 @@ test("phase 3 dashboard pages render for seeded admin", async ({ page }) => {
     ["/dashboard/customers", "Pelanggan"],
     ["/dashboard/debts", "Piutang"],
     ["/dashboard/reports", "Laporan"],
+    ["/dashboard/purchases", "Pembelian"],
+    ["/dashboard/transfers", "Transfer Stok"],
+    ["/dashboard/inventory/opname", "Stok Opname"],
   ] as const) {
     await page.goto(path);
     await expect(
       page.getByRole("heading", { name: heading, exact: true }).first(),
     ).toBeVisible();
   }
+
+  await expect(page.getByRole("button", { name: "Notifikasi" })).toBeVisible();
 
   await page.context().clearCookies();
 });

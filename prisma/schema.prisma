@@ -92,6 +92,20 @@ enum PurchaseStatus {
   CANCELED
 }
 
+enum TransferStatus {
+  DRAFT
+  IN_TRANSIT
+  RECEIVED
+  PARTIAL
+  CANCELED
+}
+
+enum OpnameStatus {
+  DRAFT
+  COMPLETED
+  CANCELED
+}
+
 enum StockMovementType {
   SALE
   SALE_VOID
@@ -212,6 +226,7 @@ model User {
   activities              Activity[]       @relation("ActivityActor")
   auditLogs               AuditLog[]       @relation("AuditActor")
   notifications           Notification[]
+  createdTransfers        StockTransfer[]  @relation("TransferCreatedBy")
 
   @@map("m_user")
 }
@@ -325,6 +340,8 @@ model Merchant {
   debtPayments    DebtPayment[]
   refunds         Refund[]
   purchases       Purchase[]
+  stockTransfers  StockTransfer[]
+  stockOpnames    StockOpname[]
   stockBalances   StockBalance[]
   stockMovements  StockMovement[]
   cashMovements   CashMovement[]
@@ -365,6 +382,9 @@ model Outlet {
   debtPayments   DebtPayment[]
   refunds        Refund[]
   purchases      Purchase[]
+  transfersFrom  StockTransfer[] @relation("TransferFrom")
+  transfersTo    StockTransfer[] @relation("TransferTo")
+  stockOpnames   StockOpname[]
   stockBalances  StockBalance[]
   stockMovements StockMovement[]
   cashMovements  CashMovement[]
@@ -491,6 +511,8 @@ model Product {
   saleItems      SaleItem[]
   refundItems    RefundItem[]
   purchaseItems  PurchaseItem[]
+  transferItems  StockTransferItem[]
+  opnameItems    StockOpnameItem[]
   stockBalances  StockBalance[]
   stockMovements StockMovement[]
   activities     Activity[]
@@ -930,6 +952,84 @@ model PurchaseItem {
   product  Product  @relation(fields: [productId], references: [id])
 
   @@map("t_purchase_item")
+}
+
+model StockTransfer {
+  id              String         @id @default(uuid())
+  merchantId      String         @map("merchant_id")
+  fromOutletId    String         @map("from_outlet_id")
+  toOutletId      String         @map("to_outlet_id")
+  transferNo      String         @map("transfer_no")
+  status          TransferStatus @default(DRAFT)
+  notes           String?
+  createdByUserId String         @map("created_by_user_id")
+  sentAt          DateTime?      @map("sent_at")
+  receivedAt      DateTime?      @map("received_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  merchant   Merchant            @relation(fields: [merchantId], references: [id])
+  fromOutlet Outlet              @relation("TransferFrom", fields: [fromOutletId], references: [id])
+  toOutlet   Outlet              @relation("TransferTo", fields: [toOutletId], references: [id])
+  createdBy  User                @relation("TransferCreatedBy", fields: [createdByUserId], references: [id])
+  items      StockTransferItem[]
+
+  @@unique([merchantId, transferNo])
+  @@index([merchantId, status])
+  @@index([fromOutletId, status])
+  @@index([toOutletId, status])
+  @@map("t_stock_transfer")
+}
+
+model StockTransferItem {
+  id          String   @id @default(uuid())
+  transferId  String   @map("transfer_id")
+  productId   String   @map("product_id")
+  qty         Decimal  @db.Decimal(18, 3)
+  qtyReceived Decimal  @default(0) @map("qty_received") @db.Decimal(18, 3)
+  unitCost    Decimal? @map("unit_cost") @db.Decimal(18, 2)
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  product  Product       @relation(fields: [productId], references: [id])
+
+  @@index([transferId])
+  @@map("t_stock_transfer_item")
+}
+
+model StockOpname {
+  id                String       @id @default(uuid())
+  merchantId        String       @map("merchant_id")
+  outletId          String       @map("outlet_id")
+  opnameNo          String       @map("opname_no")
+  status            OpnameStatus @default(DRAFT)
+  notes             String?
+  completedByUserId String?      @map("completed_by_user_id")
+  completedAt       DateTime?    @map("completed_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  merchant  Merchant          @relation(fields: [merchantId], references: [id])
+  outlet    Outlet            @relation(fields: [outletId], references: [id])
+  items     StockOpnameItem[]
+
+  @@unique([merchantId, opnameNo])
+  @@index([merchantId, status])
+  @@map("t_stock_opname")
+}
+
+model StockOpnameItem {
+  id            String   @id @default(uuid())
+  opnameId      String   @map("opname_id")
+  productId     String   @map("product_id")
+  systemQty     Decimal  @map("system_qty") @db.Decimal(18, 3)
+  countedQty    Decimal? @map("counted_qty") @db.Decimal(18, 3)
+  differenceQty Decimal? @map("difference_qty") @db.Decimal(18, 3)
+
+  opname  StockOpname @relation(fields: [opnameId], references: [id], onDelete: Cascade)
+  product Product     @relation(fields: [productId], references: [id])
+
+  @@unique([opnameId, productId])
+  @@map("t_stock_opname_item")
 }
 
 model Subscription {

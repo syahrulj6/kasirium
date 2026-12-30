@@ -24,6 +24,7 @@ import {
 } from "~/components/ui/sheet";
 import { selectClassName } from "~/components/app/form-field";
 import { NavLinks } from "~/components/layout/nav-links";
+import { NotificationBell } from "~/components/layout/notification-bell";
 import { useActiveMerchant } from "~/modules/auth/use-active-merchant";
 import { authClient } from "~/server/auth/auth-client";
 
@@ -149,6 +150,8 @@ export function DashboardShell({
               </div>
             )}
           </div>
+
+          <NotificationBell merchantId={merchantId} />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -8,6 +8,7 @@ import { recordActivity, recordAudit } from "~/server/audit";
 import { sendMail } from "~/server/email/mailer";
 import { logger } from "~/server/logger";
 import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
+import { createNotification } from "~/modules/notification/service";
 import type { InviteMemberInput } from "~/modules/staff/schemas";
 
 function hashToken(token: string): string {
@@ -407,6 +408,13 @@ export async function acceptInvitation(params: {
         roleCode: invitation.role.code,
       },
       headers: params.headers,
+    });
+    await createNotification(tx, {
+      merchantId: invitation.merchantId,
+      userId: invitation.invitedByUserId,
+      type: "MEMBER_JOINED",
+      title: "Undangan diterima",
+      body: `${params.userEmail} bergabung sebagai ${invitation.role.name}.`,
     });
 
     return {

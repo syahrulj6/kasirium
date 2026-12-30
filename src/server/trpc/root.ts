@@ -11,6 +11,10 @@ import { salesRouter } from "~/modules/sales/router";
 import { debtRouter } from "~/modules/debt/router";
 import { reportingRouter } from "~/modules/reporting/router";
 import { billingRouter } from "~/modules/billing/router";
+import { purchaseRouter } from "~/modules/purchase/router";
+import { transferRouter } from "~/modules/transfer/router";
+import { opnameRouter } from "~/modules/opname/router";
+import { notificationRouter } from "~/modules/notification/router";
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
@@ -25,6 +29,10 @@ export const appRouter = createTRPCRouter({
   debt: debtRouter,
   reporting: reportingRouter,
   billing: billingRouter,
+  purchase: purchaseRouter,
+  transfer: transferRouter,
+  opname: opnameRouter,
+  notification: notificationRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -480,6 +480,20 @@ Model Better Auth `Verification` untuk token verifikasi email/reset password.
 Header purchase: `id`, `merchant_id`, `outlet_id`, `supplier_id`, `purchase_no`, `status` (DRAFT/ORDERED/RECEIVED/PARTIAL/CANCELED), `ordered_at`, `received_at`, `total`, `notes`.
 Item: `id`, `purchase_id`, `product_id`, `qty_ordered`, `qty_received`, `unit_cost`, `line_total`.
 
+### t_stock_transfer / t_stock_transfer_item
+
+Header: `id`, `merchant_id`, `from_outlet_id`, `to_outlet_id`, `transfer_no` (unik per merchant), `status` (DRAFT/IN_TRANSIT/RECEIVED/PARTIAL/CANCELED), `notes`, `created_by_user_id`, `sent_at`, `received_at`, `created_at`, `updated_at`.
+Item: `id`, `transfer_id`, `product_id`, `qty`, `qty_received`, `unit_cost` (nullable).
+
+### t_stock_opname / t_stock_opname_item
+
+Header: `id`, `merchant_id`, `outlet_id`, `opname_no` (unik per merchant), `status` (DRAFT/COMPLETED/CANCELED), `notes`, `completed_by_user_id`, `completed_at`, `created_at`, `updated_at`.
+Item: `id`, `opname_id`, `product_id`, `system_qty`, `counted_qty` (nullable), `difference_qty` (nullable); unik `(opname_id, product_id)`.
+
+### t_billing_webhook_event
+
+`id`, `provider`, `provider_event_id` (unik per provider), `event_type`, `payload` (jsonb), `processed_at`, `error`, `created_at`.
+
 ### t_subscription
 
 | Kolom                   | Tipe                     | Catatan                                   |

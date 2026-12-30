@@ -9,6 +9,7 @@ import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { saveBillingProof } from "~/server/storage/driver";
 import { getManualTransferInstructions } from "~/modules/billing/providers/manual";
+import { createNotification } from "~/modules/notification/service";
 import {
   getEffectiveSubscription,
   getUsage,
@@ -567,6 +568,18 @@ export async function verifyPayment(params: {
       description: `Langganan diperbarui melalui invoice ${invoice.invoiceNo}`,
       actorUserId: adminUserId,
     });
+
+    const merchant = await tx.merchant.findUnique({
+      where: { id: invoice.merchantId },
+      select: { ownerUserId: true },
+    });
+    await createNotification(tx, {
+      merchantId: invoice.merchantId,
+      userId: merchant?.ownerUserId ?? null,
+      type: "BILLING_PAYMENT_VERIFIED",
+      title: "Pembayaran terverifikasi",
+      body: `Pembayaran invoice ${invoice.invoiceNo} telah diverifikasi.`,
+    });
     await recordAudit(tx, {
       merchantId: invoice.merchantId,
       actorUserId: adminUserId,
@@ -642,6 +655,18 @@ export async function rejectPayment(params: {
       beforeData: { status: "PENDING" },
       afterData: { status: "FAILED", reason },
       headers,
+    });
+
+    const merchant = await tx.merchant.findUnique({
+      where: { id: payment.merchantId },
+      select: { ownerUserId: true },
+    });
+    await createNotification(tx, {
+      merchantId: payment.merchantId,
+      userId: merchant?.ownerUserId ?? null,
+      type: "BILLING_PAYMENT_REJECTED",
+      title: "Pembayaran ditolak",
+      body: `Pembayaran invoice ${payment.invoice.invoiceNo} ditolak: ${reason}`,
     });
 
     return { paymentId: payment.id, status: "FAILED" };

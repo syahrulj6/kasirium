@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import {
+  ArrowLeftRight,
   BarChart3,
   Boxes,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   LayoutDashboard,
@@ -17,6 +19,7 @@ import {
   ShoppingCart,
   Store,
   Tags,
+  Truck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -79,7 +82,30 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Tags,
         permission: "catalog.read",
       },
-      { href: "/dashboard/inventory", label: "Inventori", icon: Boxes },
+      {
+        href: "/dashboard/inventory",
+        label: "Inventori",
+        icon: Boxes,
+        permission: "catalog.read",
+      },
+      {
+        href: "/dashboard/inventory/opname",
+        label: "Stok Opname",
+        icon: ClipboardCheck,
+        permission: "inventory.adjust",
+      },
+      {
+        href: "/dashboard/transfers",
+        label: "Transfer Stok",
+        icon: ArrowLeftRight,
+        permission: "inventory.adjust",
+      },
+      {
+        href: "/dashboard/purchases",
+        label: "Pembelian",
+        icon: Truck,
+        permission: "inventory.purchase",
+      },
     ],
   },
   {

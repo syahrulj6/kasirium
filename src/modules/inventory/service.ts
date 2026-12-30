@@ -5,6 +5,7 @@ import { db } from "~/server/db";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { assertWritable } from "~/modules/billing/entitlement";
+import { notifyLowStockIfNeeded } from "~/modules/notification/service";
 import type {
   AdjustStockInput,
   ListMovementsInput,
@@ -483,6 +484,12 @@ export async function adjustStock(params: {
         notes,
         createdByUserId: userId,
       },
+    });
+
+    await notifyLowStockIfNeeded(tx, {
+      merchantId,
+      outletId,
+      productIds: [product.id],
     });
 
     await recordActivity(tx, {

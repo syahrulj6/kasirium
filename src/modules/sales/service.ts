@@ -8,6 +8,7 @@ import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { getMonthRange } from "~/lib/timezone";
 import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
+import { notifyLowStockIfNeeded } from "~/modules/notification/service";
 import {
   consumeStockForSale,
   restockForSale,
@@ -627,6 +628,11 @@ export async function createSale(params: {
         userId,
         saleId: sale.id,
         items: stockLines,
+      });
+      await notifyLowStockIfNeeded(tx, {
+        merchantId,
+        outletId: outlet.id,
+        productIds: stockLines.map((line) => line.productId),
       });
     }
 
