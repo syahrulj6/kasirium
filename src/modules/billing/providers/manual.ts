@@ -1,4 +1,5 @@
 import type { BillingProvider } from "~/modules/billing/providers/types";
+import { midtransProvider } from "~/modules/billing/providers/midtrans";
 
 export function getManualTransferInstructions(
   amount: string,
@@ -29,5 +30,6 @@ export const manualTransferProvider: BillingProvider = {
 
 export function getBillingProvider(code: string): BillingProvider | undefined {
   if (code === manualTransferProvider.code) return manualTransferProvider;
+  if (code === midtransProvider.code) return midtransProvider;
   return undefined;
 }

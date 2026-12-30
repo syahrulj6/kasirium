@@ -20,7 +20,8 @@ Dokumen acuan sebelum dan selama refactor v2 (schema `m_`/`t_`/`r_`, App Router,
 - **Phase 4a — Selesai:** overhaul UI/UX — design tokens semantik, komponen bersama (PageHeader, DataTable, StatusBadge, Dialog, ConfirmDialog, Tabs), app shell sidebar + topbar responsif dengan switcher merchant/outlet, layout POS fullscreen, dan refactor seluruh halaman dashboard/auth/onboarding/POS.
 - **Phase 5 — Selesai:** entitlement (limit outlet/member/transaksi + fitur laporan), gating write (past due/suspended), billing manual transfer (plan, invoice, submit bukti, verifikasi/tolak admin, perpanjangan periode), provider interface + webhook idempotent (`t_billing_webhook_event`), admin billing UI, export laporan CSV dan gating laporan lanjutan.
 - **Phase 6 — Selesai (core P1):** supplier & purchase order (penerimaan parsial/penuh + `PURCHASE_IN`), transfer stok antar outlet (`TRANSFER_OUT`/`TRANSFER_IN`), stock opname (snapshot, hitung, penyesuaian, deteksi stok berubah), notifikasi (low stock, billing, member, transfer) + bell di topbar, halaman dashboard terkait.
-- **Phase 7 — Berikutnya:** adapter gateway pembayaran konkret (Midtrans), laporan P1 lanjutan (valuasi stok, aging piutang, export/import produk CSV), retur pembelian, dan penyempurnaan lanjutan.
+- **Phase 7 — Selesai:** adapter gateway Midtrans (Snap checkout, verifikasi signature webhook, pencocokan payment pending), laporan P1 (laba kotor, valuasi stok, aging piutang) + export CSV, import/export produk CSV, retur pembelian (`PURCHASE_RETURN` + `qty_returned`).
+- **Phase 8 — Berikutnya:** session device management, cetak/unduh struk PDF, hold/resume penjualan, varian/bundling produk, dan penyempurnaan lanjutan.
 
 ## Keputusan yang Disepakati
 

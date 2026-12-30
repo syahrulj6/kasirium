@@ -111,6 +111,13 @@ export default function BillingPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const createCheckout = api.billing.createCheckout.useMutation({
+    onSuccess: (data) => {
+      window.location.href = data.checkoutUrl;
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
   if (!merchantId) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -398,24 +405,42 @@ export default function BillingPage() {
                   invoice.status === "OPEN" &&
                   can("billing.manage") &&
                   invoice.payments.length === 0 ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setPayTarget({
-                          invoiceId: invoice.id,
-                          invoiceNo: invoice.invoiceNo,
-                          total: invoice.total,
-                        });
-                        setPaymentForm({
-                          referenceNo: "",
-                          notes: "",
-                          file: null,
-                        });
-                      }}
-                    >
-                      Submit Pembayaran
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      {overview?.gateways.midtrans && (
+                        <Button
+                          size="sm"
+                          disabled={createCheckout.isPending}
+                          onClick={() =>
+                            createCheckout.mutate({
+                              merchantId,
+                              invoiceId: invoice.id,
+                            })
+                          }
+                        >
+                          {createCheckout.isPending
+                            ? "Membuka..."
+                            : "Bayar Online"}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setPayTarget({
+                            invoiceId: invoice.id,
+                            invoiceNo: invoice.invoiceNo,
+                            total: invoice.total,
+                          });
+                          setPaymentForm({
+                            referenceNo: "",
+                            notes: "",
+                            file: null,
+                          });
+                        }}
+                      >
+                        Submit Pembayaran
+                      </Button>
+                    </div>
                   ) : invoice.payments[0] ? (
                     <StatusBadge status={invoice.payments[0].status} />
                   ) : null,

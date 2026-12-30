@@ -212,7 +212,16 @@ export async function getSalesByProduct(params: {
 export async function exportReportCsv(params: {
   merchantId: string;
   allowedOutletIds: string[] | null;
-  input: RangeInput & { type: "sales" | "products" | "payments" | "inventory" };
+  input: RangeInput & {
+    type:
+      | "sales"
+      | "products"
+      | "payments"
+      | "inventory"
+      | "profit"
+      | "stock_valuation"
+      | "debt_aging";
+  };
 }) {
   const outletFilter = resolveOutletFilter(params);
   const dateWhere = buildDateWhere(params.input);
@@ -299,6 +308,101 @@ export async function exportReportCsv(params: {
     };
   }
 
+  if (params.input.type === "profit") {
+    const profit = await getProfitSummary({
+      merchantId,
+      allowedOutletIds: params.allowedOutletIds,
+      input: params.input,
+    });
+    return {
+      filename: "laporan-laba-kotor.csv",
+      content: toCsv(
+        [
+          {
+            netRevenue: profit.netRevenue,
+            cogs: profit.cogs,
+            grossProfit: profit.grossProfit,
+            marginPercent: profit.marginPercent,
+            transactionCount: profit.transactionCount,
+          },
+        ],
+        [
+          "netRevenue",
+          "cogs",
+          "grossProfit",
+          "marginPercent",
+          "transactionCount",
+        ],
+      ),
+    };
+  }
+
+  if (params.input.type === "stock_valuation") {
+    const valuation = await getStockValuation({
+      merchantId,
+      allowedOutletIds: params.allowedOutletIds,
+      input: { outletId: params.input.outletId },
+    });
+    return {
+      filename: "laporan-valuasi-stok.csv",
+      content: toCsv(
+        valuation.items.map((item) => ({
+          outletName: item.outletName,
+          sku: item.productSku,
+          productName: item.productName,
+          unit: item.unit,
+          qtyOnHand: item.qtyOnHand,
+          costPrice: item.costPrice,
+          value: item.value,
+          minStock: item.minStock,
+          isLowStock: item.isLowStock,
+        })),
+        [
+          "outletName",
+          "sku",
+          "productName",
+          "unit",
+          "qtyOnHand",
+          "costPrice",
+          "value",
+          "minStock",
+          "isLowStock",
+        ],
+      ),
+    };
+  }
+
+  if (params.input.type === "debt_aging") {
+    const aging = await getDebtAging({
+      merchantId,
+      allowedOutletIds: params.allowedOutletIds,
+      input: { outletId: params.input.outletId },
+    });
+    return {
+      filename: "laporan-aging-piutang.csv",
+      content: toCsv(
+        aging.items.map((item) => ({
+          customerName: item.customerName,
+          receiptNo: item.receiptNo,
+          outletName: item.outletName,
+          remainingAmount: item.remainingAmount,
+          bucket: item.bucket,
+          daysOverdue: item.daysOverdue,
+          dueDate: item.dueDate?.toISOString() ?? "",
+        })),
+        [
+          "customerName",
+          "receiptNo",
+          "outletName",
+          "remainingAmount",
+          "bucket",
+          "daysOverdue",
+          "dueDate",
+        ],
+      ),
+    };
+  }
+
   const balances = await db.stockBalance.findMany({
     where: {
       merchantId,
@@ -336,6 +440,202 @@ export async function exportReportCsv(params: {
         "minStock",
       ],
     ),
+  };
+}
+
+export async function getProfitSummary(params: {
+  merchantId: string;
+  allowedOutletIds: string[] | null;
+  input: RangeInput;
+}) {
+  const outletFilter = resolveOutletFilter(params);
+  const dateWhere = buildDateWhere(params.input);
+
+  const salesWhere: Prisma.SaleWhereInput = {
+    merchantId: params.merchantId,
+    ...(outletFilter ? { outletId: outletFilter } : {}),
+    ...(dateWhere ? { soldAt: dateWhere } : {}),
+    status: { notIn: EXCLUDED_STATUSES },
+  };
+  const refundWhere: Prisma.RefundWhereInput = {
+    merchantId: params.merchantId,
+    ...(outletFilter ? { outletId: outletFilter } : {}),
+    ...(dateWhere ? { refundedAt: dateWhere } : {}),
+  };
+
+  const [salesTotals, refunds, items] = await Promise.all([
+    db.sale.aggregate({
+      where: salesWhere,
+      _sum: { total: true },
+      _count: { _all: true },
+    }),
+    db.refund.aggregate({
+      where: refundWhere,
+      _sum: { total: true },
+    }),
+    db.saleItem.findMany({
+      where: { sale: salesWhere },
+      select: { qty: true, refundedQty: true, unitCost: true },
+    }),
+  ]);
+
+  const grossTotal = salesTotals._sum?.total ?? new D(0);
+  const refundTotal = refunds._sum?.total ?? new D(0);
+  const netRevenue = grossTotal.minus(refundTotal);
+  const cogs = items.reduce(
+    (sum, item) =>
+      sum.plus(item.unitCost.times(item.qty.minus(item.refundedQty))),
+    new D(0),
+  );
+  const grossProfit = netRevenue.minus(cogs);
+  const marginPercent = netRevenue.gt(0)
+    ? grossProfit
+        .times(100)
+        .dividedBy(netRevenue)
+        .toDecimalPlaces(2, D.ROUND_HALF_UP)
+    : new D(0);
+
+  return {
+    netRevenue: netRevenue.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+    cogs: cogs.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+    grossProfit: grossProfit.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+    marginPercent: marginPercent.toString(),
+    transactionCount: salesTotals._count?._all ?? 0,
+    refundTotal: refundTotal.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+  };
+}
+
+export async function getStockValuation(params: {
+  merchantId: string;
+  allowedOutletIds: string[] | null;
+  input: { outletId?: string };
+}) {
+  const outletFilter = resolveOutletFilter(params);
+  const balances = await db.stockBalance.findMany({
+    where: {
+      merchantId: params.merchantId,
+      ...(outletFilter ? { outletId: outletFilter } : {}),
+      product: { deletedAt: null },
+    },
+    include: {
+      product: {
+        select: {
+          name: true,
+          sku: true,
+          unit: true,
+          costPrice: true,
+          minStock: true,
+        },
+      },
+      outlet: { select: { name: true, code: true } },
+    },
+    orderBy: [{ outlet: { name: "asc" } }, { product: { name: "asc" } }],
+  });
+
+  let totalValue = new D(0);
+  const items = balances.map((balance) => {
+    const value = balance.qtyOnHand.times(balance.product.costPrice);
+    totalValue = totalValue.plus(value);
+    const isLowStock =
+      Number(balance.product.minStock) > 0 &&
+      Number(balance.qtyOnHand) <= Number(balance.product.minStock);
+    return {
+      outletId: balance.outletId,
+      outletName: balance.outlet.name,
+      outletCode: balance.outlet.code,
+      productId: balance.productId,
+      productName: balance.product.name,
+      productSku: balance.product.sku,
+      unit: balance.product.unit,
+      qtyOnHand: balance.qtyOnHand.toString(),
+      costPrice: balance.product.costPrice.toString(),
+      value: value.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+      minStock: balance.product.minStock.toString(),
+      isLowStock,
+    };
+  });
+
+  return {
+    totalValue: totalValue.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+    totalItems: items.length,
+    lowStockCount: items.filter((item) => item.isLowStock).length,
+    items,
+  };
+}
+
+const AGING_BUCKETS = ["0-30", "31-60", "61-90", ">90"] as const;
+
+export async function getDebtAging(params: {
+  merchantId: string;
+  allowedOutletIds: string[] | null;
+  input: { outletId?: string; asOf?: string };
+}) {
+  const outletFilter = resolveOutletFilter(params);
+  const asOf = params.input.asOf ? new Date(params.input.asOf) : new Date();
+  if (Number.isNaN(asOf.getTime())) {
+    throw new AppError("BAD_REQUEST", "Tanggal asOf tidak valid");
+  }
+
+  const debts = await db.debt.findMany({
+    where: {
+      merchantId: params.merchantId,
+      status: { in: ["OPEN", "PARTIAL"] },
+      ...(outletFilter ? { outletId: outletFilter } : {}),
+    },
+    include: {
+      customer: { select: { name: true } },
+      sale: { select: { receiptNo: true } },
+      outlet: { select: { name: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const buckets = AGING_BUCKETS.map((label) => ({
+    label,
+    count: 0,
+    total: new D(0),
+  }));
+  let totalOutstanding = new D(0);
+
+  const items = debts.map((debt) => {
+    const reference = debt.dueDate ?? debt.createdAt;
+    const daysOverdue = Math.max(
+      0,
+      Math.floor(
+        (asOf.getTime() - reference.getTime()) / (24 * 60 * 60 * 1000),
+      ),
+    );
+    const index =
+      daysOverdue <= 30 ? 0 : daysOverdue <= 60 ? 1 : daysOverdue <= 90 ? 2 : 3;
+    const bucket = buckets[index]!;
+    bucket.count += 1;
+    bucket.total = bucket.total.plus(debt.remainingAmount);
+    totalOutstanding = totalOutstanding.plus(debt.remainingAmount);
+
+    return {
+      debtId: debt.id,
+      customerId: debt.customerId,
+      customerName: debt.customer.name,
+      receiptNo: debt.sale.receiptNo,
+      outletName: debt.outlet.name,
+      remainingAmount: debt.remainingAmount.toString(),
+      dueDate: debt.dueDate,
+      bucket: bucket.label,
+      daysOverdue,
+    };
+  });
+
+  return {
+    asOf,
+    buckets: buckets.map((bucket) => ({
+      label: bucket.label,
+      count: bucket.count,
+      total: bucket.total.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
+    })),
+    items,
+    totalOutstanding: totalOutstanding
+      .toDecimalPlaces(2, D.ROUND_HALF_UP)
+      .toString(),
   };
 }
 

@@ -71,6 +71,15 @@ export default function ReportsPage() {
   const byCashier = api.reporting.byCashier.useQuery(input, {
     enabled: advancedEnabled,
   });
+  const profit = api.reporting.profit.useQuery(input, {
+    enabled: advancedEnabled,
+  });
+  const stockValuation = api.reporting.stockValuation.useQuery(input, {
+    enabled: advancedEnabled,
+  });
+  const debtAging = api.reporting.debtAging.useQuery(input, {
+    enabled: advancedEnabled,
+  });
 
   if (!merchantId) {
     return (
@@ -88,7 +97,14 @@ export default function ReportsPage() {
   }
 
   const handleExport = async (
-    type: "sales" | "products" | "payments" | "inventory",
+    type:
+      | "sales"
+      | "products"
+      | "payments"
+      | "inventory"
+      | "profit"
+      | "stock_valuation"
+      | "debt_aging",
   ) => {
     try {
       const result = await utils.reporting.exportCsv.fetch({ ...input, type });
@@ -216,6 +232,30 @@ export default function ReportsPage() {
                 <Download className="size-4" />
                 Inventori
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExport("profit")}
+              >
+                <Download className="size-4" />
+                Laba Kotor
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExport("stock_valuation")}
+              >
+                <Download className="size-4" />
+                Valuasi Stok
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExport("debt_aging")}
+              >
+                <Download className="size-4" />
+                Aging Piutang
+              </Button>
             </>
           ) : (
             <span className="text-sm text-muted-foreground">
@@ -261,6 +301,131 @@ export default function ReportsPage() {
         </Alert>
       ) : (
         <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Laba kotor"
+              value={formatRupiah(Number(profit.data?.grossProfit ?? 0))}
+              hint={`Margin ${profit.data?.marginPercent ?? "0"}%`}
+            />
+            <StatCard
+              label="HPP (COGS)"
+              value={formatRupiah(Number(profit.data?.cogs ?? 0))}
+              hint={`Omzet bersih ${formatRupiah(Number(profit.data?.netRevenue ?? 0))}`}
+            />
+            <StatCard
+              label="Nilai persediaan"
+              value={formatRupiah(Number(stockValuation.data?.totalValue ?? 0))}
+              hint={`${stockValuation.data?.totalItems ?? 0} baris stok`}
+            />
+            <StatCard
+              label="Total piutang"
+              value={formatRupiah(
+                Number(debtAging.data?.totalOutstanding ?? 0),
+              )}
+              hint={`${debtAging.data?.items.length ?? 0} piutang aktif`}
+            />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card className="gap-3 py-4">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">Aging Piutang</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 px-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {debtAging.data?.buckets.map((bucket) => (
+                    <div key={bucket.label} className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">
+                        {bucket.label} hari
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums">
+                        {formatRupiah(Number(bucket.total))}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {bucket.count} piutang
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <DataTable
+                  loading={debtAging.isLoading}
+                  rows={debtAging.data?.items.slice(0, 10)}
+                  rowKey={(row) => row.debtId}
+                  empty="Tidak ada piutang aktif."
+                  columns={[
+                    {
+                      key: "customer",
+                      header: "Pelanggan",
+                      cell: (row) => row.customerName,
+                    },
+                    {
+                      key: "receipt",
+                      header: "Struk",
+                      cell: (row) => (
+                        <span className="font-mono text-xs">
+                          {row.receiptNo}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "bucket",
+                      header: "Bucket",
+                      cell: (row) => `${row.bucket} hari`,
+                    },
+                    {
+                      key: "remaining",
+                      header: "Sisa",
+                      className: "text-right",
+                      cell: (row) => (
+                        <span className="tabular-nums">
+                          {formatRupiah(Number(row.remainingAmount))}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              </CardContent>
+            </Card>
+
+            <Card className="gap-3 py-4">
+              <CardHeader className="px-4">
+                <CardTitle className="text-base">Valuasi Stok</CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <DataTable
+                  loading={stockValuation.isLoading}
+                  rows={stockValuation.data?.items.slice(0, 10)}
+                  rowKey={(row) => `${row.outletId}-${row.productId}`}
+                  empty="Belum ada stok."
+                  columns={[
+                    {
+                      key: "product",
+                      header: "Produk",
+                      cell: (row) => (
+                        <div>
+                          <p>{row.productName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.outletCode} · {row.qtyOnHand} {row.unit}
+                          </p>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: "value",
+                      header: "Nilai",
+                      className: "text-right",
+                      cell: (row) => (
+                        <span className="font-medium tabular-nums">
+                          {formatRupiah(Number(row.value))}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-2">
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">

@@ -1,4 +1,5 @@
 import type { Prisma } from "~/generated/prisma/client";
+import { parseCsv, toCsv } from "~/lib/csv";
 import { db } from "~/server/db";
 import { withTransaction } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
@@ -809,5 +810,322 @@ export async function uploadProductImage(params: {
       headers: params.headers,
     });
     return { imageUrl: stored.url };
+  });
+}
+
+const PRODUCT_CSV_HEADERS = [
+  "sku",
+  "barcode",
+  "name",
+  "description",
+  "category",
+  "tax",
+  "unit",
+  "price",
+  "costPrice",
+  "trackStock",
+  "isSellable",
+  "isActive",
+  "minStock",
+] as const;
+
+function normalizeHeaderKey(value: string): string | null {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "");
+  const map: Record<string, string> = {
+    sku: "sku",
+    barcode: "barcode",
+    name: "name",
+    description: "description",
+    category: "category",
+    tax: "tax",
+    unit: "unit",
+    price: "price",
+    costprice: "costPrice",
+    trackstock: "trackStock",
+    issellable: "isSellable",
+    isactive: "isActive",
+    minstock: "minStock",
+  };
+  return map[normalized] ?? null;
+}
+
+function parseBooleanCell(
+  value: string,
+  defaultValue: boolean,
+): { ok: boolean; value: boolean } {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return { ok: true, value: defaultValue };
+  if (["true", "1", "yes", "ya"].includes(normalized)) {
+    return { ok: true, value: true };
+  }
+  if (["false", "0", "no", "tidak"].includes(normalized)) {
+    return { ok: true, value: false };
+  }
+  return { ok: false, value: defaultValue };
+}
+
+export async function exportProductsCsv(params: { merchantId: string }) {
+  const products = await db.product.findMany({
+    where: { merchantId: params.merchantId, deletedAt: null },
+    include: {
+      category: { select: { name: true } },
+      tax: { select: { name: true } },
+    },
+    orderBy: { sku: "asc" },
+  });
+
+  const rows = products.map((product) => ({
+    sku: product.sku,
+    barcode: product.barcode ?? "",
+    name: product.name,
+    description: product.description ?? "",
+    category: product.category?.name ?? "",
+    tax: product.tax?.name ?? "",
+    unit: product.unit,
+    price: product.price.toString(),
+    costPrice: product.costPrice.toString(),
+    trackStock: String(product.trackStock),
+    isSellable: String(product.isSellable),
+    isActive: String(product.isActive),
+    minStock: product.minStock.toString(),
+  }));
+
+  return {
+    filename: "produk.csv",
+    content: toCsv(rows, [...PRODUCT_CSV_HEADERS]),
+  };
+}
+
+export type ImportProductRowError = {
+  row: number;
+  sku: string;
+  message: string;
+};
+
+export async function importProductsCsv(params: {
+  merchantId: string;
+  userId: string;
+  headers: Headers;
+  input: { csvText: string };
+}) {
+  await assertWritable(params.merchantId);
+
+  const rows = parseCsv(params.input.csvText);
+  if (rows.length < 2) {
+    throw new AppError("BAD_REQUEST", "File CSV tidak memiliki data produk");
+  }
+
+  const headerRow = rows[0] ?? [];
+  const keyByIndex = new Map<number, string>();
+  headerRow.forEach((header, index) => {
+    const key = normalizeHeaderKey(header);
+    if (key) keyByIndex.set(index, key);
+  });
+  const presentKeys = new Set(keyByIndex.values());
+  for (const required of ["sku", "name", "price"]) {
+    if (!presentKeys.has(required)) {
+      throw new AppError("BAD_REQUEST", `Kolom ${required} wajib ada pada CSV`);
+    }
+  }
+
+  const dataRows = rows.slice(1);
+  if (dataRows.length > 1000) {
+    throw new AppError("BAD_REQUEST", "Maksimal 1000 baris per import");
+  }
+
+  const getCell = (cells: string[], key: string) => {
+    for (const [index, headerKey] of keyByIndex) {
+      if (headerKey === key) return (cells[index] ?? "").trim();
+    }
+    return "";
+  };
+
+  const [categories, taxes] = await Promise.all([
+    db.category.findMany({
+      where: { merchantId: params.merchantId },
+      select: { id: true, name: true },
+    }),
+    db.tax.findMany({
+      where: { merchantId: params.merchantId },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const categoryByName = new Map(
+    categories.map((category) => [
+      category.name.trim().toLowerCase(),
+      category.id,
+    ]),
+  );
+  const taxByName = new Map(
+    taxes.map((tax) => [tax.name.trim().toLowerCase(), tax.id]),
+  );
+
+  const errors: ImportProductRowError[] = [];
+  const seenSkus = new Map<string, number>();
+  type ParsedRow = {
+    row: number;
+    sku: string;
+    barcode: string | null;
+    name: string;
+    description: string | null;
+    categoryName: string | null;
+    taxName: string | null;
+    unit: string;
+    price: string;
+    costPrice: string;
+    trackStock: boolean;
+    isSellable: boolean;
+    isActive: boolean;
+    minStock: string;
+  };
+  const parsed: ParsedRow[] = [];
+
+  for (let index = 0; index < dataRows.length; index += 1) {
+    const cells = dataRows[index] ?? [];
+    const rowNumber = index + 2;
+    if (cells.every((cell) => cell.trim() === "")) continue;
+
+    const sku = getCell(cells, "sku");
+    const name = getCell(cells, "name");
+    const price = getCell(cells, "price");
+    const costPrice = getCell(cells, "costPrice") || "0";
+    const minStock = getCell(cells, "minStock") || "0";
+    const trackStock = parseBooleanCell(getCell(cells, "trackStock"), true);
+    const isSellable = parseBooleanCell(getCell(cells, "isSellable"), true);
+    const isActive = parseBooleanCell(getCell(cells, "isActive"), true);
+    const categoryName = getCell(cells, "category") || null;
+    const taxName = getCell(cells, "tax") || null;
+
+    const rowErrors: string[] = [];
+    if (!sku) rowErrors.push("SKU wajib diisi");
+    else if (seenSkus.has(sku)) {
+      rowErrors.push(`SKU duplikat di file (baris ${seenSkus.get(sku)})`);
+    }
+    if (!name) rowErrors.push("Nama wajib diisi");
+    if (!/^\d+(\.\d{1,2})?$/.test(price)) rowErrors.push("Harga tidak valid");
+    if (!/^\d+(\.\d{1,2})?$/.test(costPrice)) {
+      rowErrors.push("Harga modal tidak valid");
+    }
+    if (!/^\d+(\.\d{1,3})?$/.test(minStock)) {
+      rowErrors.push("Stok minimum tidak valid");
+    }
+    if (!trackStock.ok) rowErrors.push("trackStock tidak valid");
+    if (!isSellable.ok) rowErrors.push("isSellable tidak valid");
+    if (!isActive.ok) rowErrors.push("isActive tidak valid");
+    if (taxName && !taxByName.has(taxName.toLowerCase())) {
+      rowErrors.push(`Pajak "${taxName}" tidak ditemukan`);
+    }
+
+    if (rowErrors.length > 0) {
+      errors.push({ row: rowNumber, sku, message: rowErrors.join("; ") });
+      continue;
+    }
+
+    seenSkus.set(sku, rowNumber);
+    parsed.push({
+      row: rowNumber,
+      sku,
+      barcode: getCell(cells, "barcode") || null,
+      name,
+      description: getCell(cells, "description") || null,
+      categoryName,
+      taxName,
+      unit: getCell(cells, "unit") || "pcs",
+      price,
+      costPrice,
+      trackStock: trackStock.value,
+      isSellable: isSellable.value,
+      isActive: isActive.value,
+      minStock,
+    });
+  }
+
+  if (errors.length > 0) {
+    return { created: 0, updated: 0, errors };
+  }
+
+  return withTransaction(async (tx) => {
+    const categoryIdByName = new Map(categoryByName);
+    for (const row of parsed) {
+      if (!row.categoryName) continue;
+      const key = row.categoryName.toLowerCase();
+      if (categoryIdByName.has(key)) continue;
+      const created = await tx.category.create({
+        data: { merchantId: params.merchantId, name: row.categoryName },
+      });
+      categoryIdByName.set(key, created.id);
+    }
+
+    let created = 0;
+    let updated = 0;
+
+    for (const row of parsed) {
+      const existing = await tx.product.findUnique({
+        where: {
+          merchantId_sku: { merchantId: params.merchantId, sku: row.sku },
+        },
+      });
+      const data = {
+        barcode: row.barcode,
+        name: row.name,
+        description: row.description,
+        categoryId: row.categoryName
+          ? (categoryIdByName.get(row.categoryName.toLowerCase()) ?? null)
+          : null,
+        taxId: row.taxName
+          ? (taxByName.get(row.taxName.toLowerCase()) ?? null)
+          : null,
+        unit: row.unit,
+        price: row.price,
+        costPrice: row.costPrice,
+        trackStock: row.trackStock,
+        isSellable: row.isSellable,
+        isActive: row.isActive,
+        minStock: row.minStock,
+      };
+
+      let productId: string;
+      if (existing) {
+        await tx.product.update({
+          where: { id: existing.id },
+          data: { ...data, deletedAt: null },
+        });
+        productId = existing.id;
+        updated += 1;
+      } else {
+        const createdProduct = await tx.product.create({
+          data: { merchantId: params.merchantId, sku: row.sku, ...data },
+        });
+        productId = createdProduct.id;
+        created += 1;
+      }
+
+      if (row.trackStock) {
+        await createStockBalancesForProduct(tx, {
+          merchantId: params.merchantId,
+          productId,
+        });
+      }
+    }
+
+    await recordAudit(tx, {
+      merchantId: params.merchantId,
+      actorUserId: params.userId,
+      action: "product.imported",
+      entityType: "Product",
+      afterData: { created, updated },
+      headers: params.headers,
+    });
+    await recordActivity(tx, {
+      merchantId: params.merchantId,
+      type: "PRODUCT_UPDATED",
+      description: `Import produk: ${created} dibuat, ${updated} diperbarui`,
+      actorUserId: params.userId,
+    });
+
+    return { created, updated, errors: [] as ImportProductRowError[] };
   });
 }

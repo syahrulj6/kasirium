@@ -1,4 +1,5 @@
 import type { Prisma } from "~/generated/prisma/client";
+import { env } from "~/env";
 import { addBillingCycle } from "~/lib/timezone";
 import { db } from "~/server/db";
 import {
@@ -9,6 +10,10 @@ import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { saveBillingProof } from "~/server/storage/driver";
 import { getManualTransferInstructions } from "~/modules/billing/providers/manual";
+import {
+  isMidtransConfigured,
+  midtransProvider,
+} from "~/modules/billing/providers/midtrans";
 import { createNotification } from "~/modules/notification/service";
 import {
   getEffectiveSubscription,
@@ -115,6 +120,9 @@ export async function getSubscriptionOverview(params: { merchantId: string }) {
       accountNumber: bank.accountNumber,
       accountName: bank.accountName,
       instructions: bank.instructions,
+    },
+    gateways: {
+      midtrans: isMidtransConfigured(),
     },
   };
 }
@@ -252,6 +260,120 @@ export async function createInvoice(params: {
       result.invoice.total.toString(),
     ),
   };
+}
+
+export async function createMidtransCheckout(params: {
+  merchantId: string;
+  invoiceId: string;
+  userId: string;
+  headers: Headers;
+}) {
+  if (!isMidtransConfigured()) {
+    throw new AppError(
+      "BAD_REQUEST",
+      "Pembayaran Midtrans belum dikonfigurasi",
+    );
+  }
+
+  const { merchantId, invoiceId, userId, headers } = params;
+  const invoice = await db.billingInvoice.findFirst({
+    where: { id: invoiceId, merchantId },
+    include: {
+      merchant: {
+        select: { owner: { select: { email: true } } },
+      },
+    },
+  });
+  if (!invoice) {
+    throw new AppError("NOT_FOUND", "Invoice tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+  if (invoice.status !== "OPEN") {
+    throw new AppError("CONFLICT", "Invoice tidak dapat dibayar", {
+      httpStatus: 409,
+    });
+  }
+  if (invoice.dueAt < new Date()) {
+    throw new AppError("CONFLICT", "Invoice sudah kedaluwarsa", {
+      httpStatus: 409,
+    });
+  }
+
+  const pending = await db.billingPayment.findFirst({
+    where: { invoiceId: invoice.id, status: "PENDING" },
+    select: { id: true },
+  });
+  if (pending) {
+    throw new AppError(
+      "CONFLICT",
+      "Masih ada pembayaran yang menunggu verifikasi",
+      { httpStatus: 409 },
+    );
+  }
+
+  let checkout;
+  try {
+    checkout = await midtransProvider.createCheckout({
+      merchantId,
+      invoiceId: invoice.id,
+      invoiceNo: invoice.invoiceNo,
+      amount: invoice.total.toString(),
+      currency: invoice.currency,
+      customerEmail: invoice.merchant.owner.email,
+      successUrl: `${env.NEXT_PUBLIC_BASE_URL}/dashboard/billing?invoice=${invoice.invoiceNo}`,
+      failureUrl: `${env.NEXT_PUBLIC_BASE_URL}/dashboard/billing?invoice=${invoice.invoiceNo}&status=failed`,
+    });
+  } catch (error) {
+    throw new AppError(
+      "BAD_REQUEST",
+      error instanceof Error
+        ? error.message
+        : "Gagal memulai pembayaran Midtrans",
+    );
+  }
+  if (!checkout.checkoutUrl) {
+    throw new AppError("BAD_REQUEST", "Midtrans tidak mengembalikan URL bayar");
+  }
+  const checkoutUrl = checkout.checkoutUrl;
+
+  return withTransaction(async (tx) => {
+    const payment = await tx.billingPayment.create({
+      data: {
+        invoiceId: invoice.id,
+        merchantId,
+        provider: "MIDTRANS",
+        providerPaymentId: checkout.providerRef,
+        amount: invoice.total,
+        status: "PENDING",
+        method: "SNAP",
+        rawPayload: { checkoutUrl },
+      },
+    });
+
+    await recordActivity(tx, {
+      merchantId,
+      type: "PAYMENT_RECEIVED",
+      description: `Checkout Midtrans dibuat untuk ${invoice.invoiceNo}`,
+      actorUserId: userId,
+      metadata: { paymentId: payment.id },
+    });
+    await recordAudit(tx, {
+      merchantId,
+      actorUserId: userId,
+      action: "billing.checkout_created",
+      entityType: "BillingPayment",
+      entityId: payment.id,
+      afterData: {
+        invoiceNo: invoice.invoiceNo,
+        provider: "MIDTRANS",
+        amount: invoice.total.toString(),
+      },
+      headers,
+    });
+
+    return { paymentId: payment.id, checkoutUrl };
+  });
 }
 
 export async function listInvoices(params: {

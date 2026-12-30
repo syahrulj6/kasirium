@@ -201,6 +201,7 @@ function mapPurchase(purchase: PurchaseWithRelations) {
       unit: item.product.unit,
       qtyOrdered: item.qtyOrdered.toString(),
       qtyReceived: item.qtyReceived.toString(),
+      qtyReturned: item.qtyReturned.toString(),
       unitCost: item.unitCost.toString(),
       lineTotal: item.lineTotal.toString(),
     })),
@@ -633,5 +634,166 @@ export async function cancelPurchase(params: {
       headers: params.headers,
     });
     return { id: purchase.id };
+  });
+}
+
+export async function returnPurchase(params: {
+  merchantId: string;
+  purchaseId: string;
+  allowedOutletIds: string[] | null;
+  userId: string;
+  headers: Headers;
+  input: {
+    notes?: string;
+    items: Array<{ purchaseItemId: string; qty: string; reason: string }>;
+  };
+}) {
+  const { merchantId, purchaseId, userId, headers, input } = params;
+  await assertWritable(merchantId);
+
+  return withTransaction(async (tx) => {
+    const purchase = await tx.purchase.findFirst({
+      where: { id: purchaseId, merchantId },
+      include: { items: true },
+    });
+    if (!purchase) {
+      throw new AppError("NOT_FOUND", "Purchase order tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (
+      params.allowedOutletIds !== null &&
+      !params.allowedOutletIds.includes(purchase.outletId)
+    ) {
+      throw new AppError("FORBIDDEN", "Tidak ada akses ke outlet ini", {
+        httpStatus: 403,
+      });
+    }
+    if (purchase.status !== "RECEIVED" && purchase.status !== "PARTIAL") {
+      throw new AppError("CONFLICT", "Purchase belum diterima", {
+        httpStatus: 409,
+      });
+    }
+
+    const itemById = new Map(purchase.items.map((item) => [item.id, item]));
+    const grouped = new Map<
+      string,
+      { qty: Prisma.Decimal; unitCost: Prisma.Decimal; reasons: string[] }
+    >();
+
+    for (const entry of input.items) {
+      const item = itemById.get(entry.purchaseItemId);
+      if (!item) {
+        throw new AppError("NOT_FOUND", "Item purchase tidak ditemukan", {
+          httpStatus: 404,
+        });
+      }
+      const qty = new D(entry.qty);
+      const available = item.qtyReceived.minus(item.qtyReturned);
+      if (qty.lte(0) || qty.gt(available)) {
+        throw new AppError("BAD_REQUEST", "Qty retur tidak valid", {
+          httpStatus: 400,
+          details: {
+            purchaseItemId: item.id,
+            availableQty: available.toString(),
+          },
+        });
+      }
+      const existing = grouped.get(item.productId);
+      grouped.set(item.productId, {
+        qty: existing ? existing.qty.plus(qty) : qty,
+        unitCost: item.unitCost,
+        reasons: [...(existing?.reasons ?? []), entry.reason],
+      });
+      await tx.purchaseItem.update({
+        where: { id: item.id },
+        data: { qtyReturned: { increment: qty } },
+      });
+    }
+
+    const sorted = [...grouped.entries()].sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    for (const [productId, line] of sorted) {
+      const locked = await tx.$queryRaw<Array<{ qty_on_hand: unknown }>>`
+        SELECT "qty_on_hand" FROM "r_stock_balance"
+        WHERE "outlet_id" = ${purchase.outletId} AND "product_id" = ${productId}
+        FOR UPDATE
+      `;
+      const current = new D(String(locked[0]?.qty_on_hand ?? "0"));
+      if (!locked[0] || current.lt(line.qty)) {
+        throw new AppError(
+          "INSUFFICIENT_STOCK",
+          "Stok produk tidak mencukupi untuk retur",
+          {
+            httpStatus: 409,
+            details: {
+              productId,
+              currentQty: current.toString(),
+              requestedQty: line.qty.toString(),
+            },
+          },
+        );
+      }
+
+      const updated = await tx.$queryRaw<Array<{ qty_on_hand: unknown }>>`
+        UPDATE "r_stock_balance"
+        SET "qty_on_hand" = "qty_on_hand" - ${line.qty.toString()}::numeric,
+            "updated_at" = NOW()
+        WHERE "outlet_id" = ${purchase.outletId}
+          AND "product_id" = ${productId}
+          AND ("qty_on_hand" - ${line.qty.toString()}::numeric) >= 0
+        RETURNING "qty_on_hand"
+      `;
+      if (!updated[0]) {
+        throw new AppError(
+          "INSUFFICIENT_STOCK",
+          "Stok produk tidak mencukupi untuk retur",
+          { httpStatus: 409 },
+        );
+      }
+
+      const reasonNotes = [...new Set(line.reasons)].join(", ");
+      await tx.stockMovement.create({
+        data: {
+          merchantId,
+          outletId: purchase.outletId,
+          productId,
+          type: "PURCHASE_RETURN",
+          qty: line.qty.negated(),
+          balanceAfter: String(updated[0].qty_on_hand),
+          unitCost: line.unitCost,
+          referenceType: "PURCHASE_RETURN",
+          referenceId: purchase.id,
+          notes: `Retur ${purchase.purchaseNo}: ${reasonNotes}${input.notes ? ` - ${input.notes}` : ""}`,
+          createdByUserId: userId,
+        },
+      });
+    }
+
+    await recordActivity(tx, {
+      merchantId,
+      outletId: purchase.outletId,
+      type: "PRODUCT_STOCK_ADJUSTED",
+      description: `Retur pembelian ${purchase.purchaseNo}`,
+      actorUserId: userId,
+    });
+    await recordAudit(tx, {
+      merchantId,
+      outletId: purchase.outletId,
+      actorUserId: userId,
+      action: "purchase.returned",
+      entityType: "Purchase",
+      entityId: purchase.id,
+      afterData: { itemCount: input.items.length },
+      headers,
+    });
+    await notifyLowStockIfNeeded(tx, {
+      merchantId,
+      outletId: purchase.outletId,
+      productIds: sorted.map(([productId]) => productId),
+    });
+
+    return { id: purchase.id, returnedItemCount: input.items.length };
   });
 }

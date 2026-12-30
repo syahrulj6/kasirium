@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Download, FileUp, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
@@ -45,6 +45,11 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [includeInactive, setIncludeInactive] = useState(false);
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importErrors, setImportErrors] = useState<
+    Array<{ row: number; sku: string; message: string }>
+  >([]);
   const [archiveId, setArchiveId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
 
@@ -107,6 +112,46 @@ export default function ProductsPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const importProducts = api.catalog.importProducts.useMutation({
+    onSuccess: async (result) => {
+      if (result.errors.length > 0) {
+        setImportErrors(result.errors);
+        toast.error(`${result.errors.length} baris gagal divalidasi`);
+        return;
+      }
+      toast.success(
+        `Import selesai: ${result.created} dibuat, ${result.updated} diperbarui`,
+      );
+      setImportOpen(false);
+      setImportText("");
+      setImportErrors([]);
+      await utils.catalog.listProducts.invalidate();
+      await utils.inventory.list.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const handleExportProducts = async () => {
+    if (!merchantId) return;
+    try {
+      const result = await utils.catalog.exportProducts.fetch({ merchantId });
+      const blob = new Blob([result.content], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = result.filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      toast.success("File CSV produk diunduh");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Gagal export produk",
+      );
+    }
+  };
+
   if (!merchantId) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -123,12 +168,27 @@ export default function ProductsPage() {
         title="Produk"
         description="Kelola katalog produk, harga, pajak, dan stok awal."
         actions={
-          canWrite ? (
-            <Button onClick={() => setOpen(true)}>
-              <Plus className="size-4" />
-              Tambah Produk
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void handleExportProducts()}
+            >
+              <Download className="size-4" />
+              Export CSV
             </Button>
-          ) : null
+            {canWrite && (
+              <>
+                <Button variant="outline" onClick={() => setImportOpen(true)}>
+                  <FileUp className="size-4" />
+                  Import CSV
+                </Button>
+                <Button onClick={() => setOpen(true)}>
+                  <Plus className="size-4" />
+                  Tambah Produk
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -498,6 +558,79 @@ export default function ProductsPage() {
               </Button>
               <Button type="submit" disabled={createProduct.isPending}>
                 {createProduct.isPending ? "Menyimpan..." : "Simpan Produk"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={importOpen}
+        onOpenChange={(value) => {
+          setImportOpen(value);
+          if (!value) {
+            setImportText("");
+            setImportErrors([]);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import Produk CSV</DialogTitle>
+            <DialogDescription>
+              Kolom wajib: sku, name, price. Produk di-upsert berdasarkan SKU;
+              kategori baru otomatis dibuat; pajak harus sudah terdaftar.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              importProducts.mutate({ merchantId, csvText: importText });
+            }}
+          >
+            <FormField label="File CSV" htmlFor="product-csv">
+              <Input
+                id="product-csv"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  setImportErrors([]);
+                  void file.text().then((text) => setImportText(text));
+                }}
+                required
+              />
+            </FormField>
+            {importText && (
+              <p className="text-xs text-muted-foreground">
+                {importText.split(/\r?\n/).filter(Boolean).length} baris terbaca
+                (termasuk header).
+              </p>
+            )}
+            {importErrors.length > 0 && (
+              <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+                {importErrors.map((error) => (
+                  <p key={`${error.row}-${error.sku}`}>
+                    Baris {error.row} ({error.sku || "-"}): {error.message}
+                  </p>
+                ))}
+              </div>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setImportOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={importProducts.isPending || !importText}
+              >
+                {importProducts.isPending ? "Mengimpor..." : "Import"}
               </Button>
             </DialogFooter>
           </form>

@@ -88,6 +88,20 @@ export const purchaseActionSchema = permissionScopeSchema.extend({
   purchaseId: z.uuid(),
 });
 
+export const returnPurchaseSchema = permissionScopeSchema.extend({
+  purchaseId: z.uuid(),
+  notes: z.string().trim().max(500).optional(),
+  items: z
+    .array(
+      z.object({
+        purchaseItemId: z.uuid(),
+        qty: qtySchema,
+        reason: z.string().trim().min(3, "Alasan minimal 3 karakter").max(255),
+      }),
+    )
+    .min(1, "Minimal satu item diretur"),
+});
+
 export const getPurchaseSchema = permissionScopeSchema.extend({
   purchaseId: z.uuid(),
 });

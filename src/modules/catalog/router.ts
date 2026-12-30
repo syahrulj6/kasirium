@@ -1,6 +1,8 @@
 import {
   createTRPCRouter,
   merchantProcedure,
+  permissionProcedure,
+  permissionScopeSchema,
   scopedProcedure,
 } from "~/server/trpc/trpc";
 import {
@@ -14,6 +16,7 @@ import {
   createProductSchema,
   createTaxSchema,
   getProductSchema,
+  importProductsSchema,
   listCategoriesSchema,
   listPaymentMethodsSchema,
   listProductsSchema,
@@ -28,7 +31,9 @@ import {
   createCategory,
   createProduct,
   createTax,
+  exportProductsCsv,
   getProduct,
+  importProductsCsv,
   listCategories,
   listPaymentMethods,
   listProducts,
@@ -179,6 +184,21 @@ export const catalogRouter = createTRPCRouter({
         productId: input.productId,
         userId: ctx.user.id,
         headers: ctx.headers,
+      }),
+    ),
+
+  exportProducts: permissionProcedure("catalog.read")
+    .input(permissionScopeSchema)
+    .query(({ input }) => exportProductsCsv({ merchantId: input.merchantId })),
+
+  importProducts: merchantProcedure("catalog.write")
+    .input(importProductsSchema)
+    .mutation(({ ctx, input }) =>
+      importProductsCsv({
+        merchantId: input.merchantId,
+        userId: ctx.user.id,
+        headers: ctx.headers,
+        input: { csvText: input.csvText },
       }),
     ),
 

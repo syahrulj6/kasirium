@@ -13,6 +13,7 @@ import {
   listPurchases,
   listSuppliers,
   receivePurchase,
+  returnPurchase,
   updateSupplier,
 } from "~/modules/purchase/service";
 import {
@@ -23,6 +24,7 @@ import {
   listSuppliersSchema,
   purchaseActionSchema,
   receivePurchaseSchema,
+  returnPurchaseSchema,
   updateSupplierSchema,
 } from "~/modules/purchase/schemas";
 
@@ -119,6 +121,22 @@ export const purchaseRouter = createTRPCRouter({
         ),
         userId: ctx.user.id,
         headers: ctx.headers,
+      }),
+    ),
+
+  return: merchantProcedure("inventory.purchase")
+    .input(returnPurchaseSchema)
+    .mutation(({ ctx, input }) =>
+      returnPurchase({
+        merchantId: input.merchantId,
+        purchaseId: input.purchaseId,
+        allowedOutletIds: getAccessibleOutletIds(
+          ctx.memberships,
+          input.merchantId,
+        ),
+        userId: ctx.user.id,
+        headers: ctx.headers,
+        input: { notes: input.notes, items: input.items },
       }),
     ),
 });

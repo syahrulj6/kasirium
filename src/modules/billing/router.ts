@@ -13,6 +13,7 @@ import {
   adminListPaymentsSchema,
   adminRejectPaymentSchema,
   adminVerifyPaymentSchema,
+  createCheckoutSchema,
   createInvoiceSchema,
   listInvoicesSchema,
   submitManualPaymentSchema,
@@ -21,6 +22,7 @@ import {
 import {
   adminChangePlan,
   createInvoice,
+  createMidtransCheckout,
   getSubscriptionOverview,
   listInvoices,
   listMerchantsForAdmin,
@@ -62,6 +64,17 @@ export const billingRouter = createTRPCRouter({
       listInvoices({
         merchantId: input.merchantId,
         input: { page: input.page, pageSize: input.pageSize },
+      }),
+    ),
+
+  createCheckout: merchantProcedure("billing.manage")
+    .input(createCheckoutSchema)
+    .mutation(({ ctx, input }) =>
+      createMidtransCheckout({
+        merchantId: input.merchantId,
+        invoiceId: input.invoiceId,
+        userId: ctx.user.id,
+        headers: ctx.headers,
       }),
     ),
 

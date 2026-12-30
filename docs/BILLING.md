@@ -192,7 +192,8 @@ export interface BillingProvider {
 ```
 
 - `ManualTransferProvider`: `createCheckout` mengembalikan instruksi transfer; `verifyWebhook` tidak dipakai (admin verification memakai service).
-- Adapter gateway diimplementasikan pada fase 5; kredensial dari env (`MIDTRANS_SERVER_KEY`, dll).
+- Adapter gateway diimplementasikan pada fase 5; kredensial dari env (`MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION`).
+- Midtrans Snap: `billing.createCheckout` membuat transaksi Snap dan menyimpan `BillingPayment` PENDING (provider `MIDTRANS`, `providerPaymentId` = Snap token); webhook `POST /api/webhooks/billing/midtrans` memverifikasi `signature_key` SHA-512 dan mencocokkan payment pending berdasarkan invoice.
 - Provider dipilih per invoice dan disimpan di `t_billing_payment.provider`.
 
 ---

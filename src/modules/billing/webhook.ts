@@ -54,6 +54,7 @@ export async function handleBillingWebhook(params: {
           throw new Error("Nominal pembayaran kurang dari total invoice");
         }
 
+        const paidAt = event.paidAt ?? new Date();
         const existingPayment = await tx.billingPayment.findFirst({
           where: {
             provider,
@@ -61,25 +62,48 @@ export async function handleBillingWebhook(params: {
           },
         });
 
-        if (!existingPayment) {
-          await tx.billingPayment.create({
-            data: {
+        if (existingPayment) {
+          if (existingPayment.status !== "PAID") {
+            await tx.billingPayment.update({
+              where: { id: existingPayment.id },
+              data: { status: "PAID", paidAt },
+            });
+          }
+        } else {
+          const pendingPayment = await tx.billingPayment.findFirst({
+            where: {
               invoiceId: invoice.id,
-              merchantId: invoice.merchantId,
               provider,
-              providerPaymentId: event.providerPaymentId,
-              amount: invoice.total,
-              status: "PAID",
-              method: "GATEWAY",
-              paidAt: event.paidAt ?? new Date(),
-              rawPayload: event.raw as Prisma.InputJsonValue,
+              status: "PENDING",
             },
+            orderBy: { createdAt: "desc" },
           });
-        } else if (existingPayment.status !== "PAID") {
-          await tx.billingPayment.update({
-            where: { id: existingPayment.id },
-            data: { status: "PAID", paidAt: event.paidAt ?? new Date() },
-          });
+
+          if (pendingPayment) {
+            await tx.billingPayment.update({
+              where: { id: pendingPayment.id },
+              data: {
+                providerPaymentId: event.providerPaymentId,
+                status: "PAID",
+                paidAt,
+                rawPayload: event.raw as Prisma.InputJsonValue,
+              },
+            });
+          } else {
+            await tx.billingPayment.create({
+              data: {
+                invoiceId: invoice.id,
+                merchantId: invoice.merchantId,
+                provider,
+                providerPaymentId: event.providerPaymentId,
+                amount: invoice.total,
+                status: "PAID",
+                method: "GATEWAY",
+                paidAt,
+                rawPayload: event.raw as Prisma.InputJsonValue,
+              },
+            });
+          }
         }
 
         if (invoice.status === "OPEN") {
@@ -89,7 +113,14 @@ export async function handleBillingWebhook(params: {
             data: { status: "PAID", amountPaid: invoice.total, paidAt: now },
           });
 
-          const currentSubscription = invoice.subscription;
+          let currentSubscription = invoice.subscription;
+          if (!currentSubscription) {
+            currentSubscription = await tx.subscription.findFirst({
+              where: { merchantId: invoice.merchantId },
+              orderBy: { createdAt: "desc" },
+            });
+          }
+
           if (currentSubscription) {
             const samePlan =
               currentSubscription.planId === invoice.planId &&
@@ -132,6 +163,54 @@ export async function handleBillingWebhook(params: {
               data: { subscriptionId: created.id },
             });
           }
+        }
+      } else if (
+        event.type === "payment.failed" ||
+        event.type === "payment.expired"
+      ) {
+        const payment =
+          (await tx.billingPayment.findFirst({
+            where: { provider, providerPaymentId: event.providerPaymentId },
+          })) ??
+          (event.invoiceNo
+            ? await (async () => {
+                const invoice = await tx.billingInvoice.findUnique({
+                  where: { invoiceNo: event.invoiceNo! },
+                  select: { id: true },
+                });
+                if (!invoice) return null;
+                return tx.billingPayment.findFirst({
+                  where: {
+                    invoiceId: invoice.id,
+                    provider,
+                    status: "PENDING",
+                  },
+                  orderBy: { createdAt: "desc" },
+                });
+              })()
+            : null);
+
+        if (payment?.status === "PENDING") {
+          await tx.billingPayment.update({
+            where: { id: payment.id },
+            data: {
+              status: "FAILED",
+              rawPayload: event.raw as Prisma.InputJsonValue,
+            },
+          });
+        }
+      } else if (event.type === "payment.refunded") {
+        const payment = await tx.billingPayment.findFirst({
+          where: { provider, providerPaymentId: event.providerPaymentId },
+        });
+        if (payment?.status === "PAID") {
+          await tx.billingPayment.update({
+            where: { id: payment.id },
+            data: {
+              status: "REFUNDED",
+              rawPayload: event.raw as Prisma.InputJsonValue,
+            },
+          });
         }
       }
 

@@ -106,6 +106,10 @@ const rateSchema = z
 export const listTaxesSchema = permissionScopeSchema;
 export const listPaymentMethodsSchema = permissionScopeSchema;
 
+export const importProductsSchema = permissionScopeSchema.extend({
+  csvText: z.string().min(1, "File CSV kosong").max(1_000_000),
+});
+
 export const createTaxSchema = permissionScopeSchema.extend({
   name: z.string().trim().min(1, "Nama pajak wajib diisi").max(100),
   rate: rateSchema,

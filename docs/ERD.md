@@ -478,7 +478,7 @@ Model Better Auth `Verification` untuk token verifikasi email/reset password.
 ### t_purchase / t_purchase_item (P1)
 
 Header purchase: `id`, `merchant_id`, `outlet_id`, `supplier_id`, `purchase_no`, `status` (DRAFT/ORDERED/RECEIVED/PARTIAL/CANCELED), `ordered_at`, `received_at`, `total`, `notes`.
-Item: `id`, `purchase_id`, `product_id`, `qty_ordered`, `qty_received`, `unit_cost`, `line_total`.
+Item: `id`, `purchase_id`, `product_id`, `qty_ordered`, `qty_received`, `qty_returned` (default 0), `unit_cost`, `line_total`.
 
 ### t_stock_transfer / t_stock_transfer_item
 

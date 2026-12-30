@@ -945,6 +945,7 @@ model PurchaseItem {
   productId   String  @map("product_id")
   qtyOrdered  Decimal @map("qty_ordered") @db.Decimal(18, 3)
   qtyReceived Decimal @default(0) @map("qty_received") @db.Decimal(18, 3)
+  qtyReturned Decimal @default(0) @map("qty_returned") @db.Decimal(18, 3)
   unitCost    Decimal @map("unit_cost") @db.Decimal(18, 2)
   lineTotal   Decimal @map("line_total") @db.Decimal(18, 2)
 

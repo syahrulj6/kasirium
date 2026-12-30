@@ -55,6 +55,9 @@ export default function PurchasesPage() {
   );
   const [cancelPurchaseId, setCancelPurchaseId] = useState<string | null>(null);
   const [receiveForm, setReceiveForm] = useState<Record<string, string>>({});
+  const [returnForm, setReturnForm] = useState<
+    Record<string, { qty: string; reason: string }>
+  >({});
   const [purchaseForm, setPurchaseForm] = useState({
     outletId: "",
     supplierId: "",
@@ -126,6 +129,17 @@ export default function PurchasesPage() {
       toast.success("Purchase order dibatalkan");
       setCancelPurchaseId(null);
       await utils.purchase.list.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const returnPurchase = api.purchase.return.useMutation({
+    onSuccess: async () => {
+      toast.success("Retur pembelian dicatat");
+      setReturnForm({});
+      await utils.purchase.list.invalidate();
+      await utils.purchase.get.invalidate();
+      await utils.inventory.list.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -320,35 +334,85 @@ export default function PurchasesPage() {
                       (detail.status === "ORDERED" ||
                         detail.status === "PARTIAL") &&
                       remaining > 0;
+                    const returnable = Math.max(
+                      0,
+                      Number(item.qtyReceived) - Number(item.qtyReturned),
+                    );
+                    const canReturn =
+                      canManage &&
+                      (detail.status === "RECEIVED" ||
+                        detail.status === "PARTIAL") &&
+                      returnable > 0;
+                    const currentReturn = returnForm[item.id] ?? {
+                      qty: "",
+                      reason: "",
+                    };
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b p-3 last:border-0"
+                        className="space-y-2 border-b p-3 last:border-0"
                       >
-                        <div>
-                          <p className="font-medium">{item.productName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.productSku} · dipesan {item.qtyOrdered} ·
-                            diterima {item.qtyReceived} ·{" "}
-                            {formatRupiah(Number(item.unitCost))}
-                          </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{item.productName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.productSku} · dipesan {item.qtyOrdered} ·
+                              diterima {item.qtyReceived} · retur{" "}
+                              {item.qtyReturned} ·{" "}
+                              {formatRupiah(Number(item.unitCost))}
+                            </p>
+                          </div>
+                          {canReceive && (
+                            <Input
+                              type="number"
+                              min="0"
+                              max={remaining}
+                              step="0.001"
+                              placeholder={`Sisa ${remaining}`}
+                              className="h-8 w-28"
+                              value={receiveForm[item.id] ?? ""}
+                              onChange={(event) =>
+                                setReceiveForm((f) => ({
+                                  ...f,
+                                  [item.id]: event.target.value,
+                                }))
+                              }
+                            />
+                          )}
                         </div>
-                        {canReceive && (
-                          <Input
-                            type="number"
-                            min="0"
-                            max={remaining}
-                            step="0.001"
-                            placeholder={`Sisa ${remaining}`}
-                            className="h-8 w-28"
-                            value={receiveForm[item.id] ?? ""}
-                            onChange={(event) =>
-                              setReceiveForm((f) => ({
-                                ...f,
-                                [item.id]: event.target.value,
-                              }))
-                            }
-                          />
+                        {canReturn && (
+                          <div className="grid gap-2 sm:grid-cols-[100px_1fr]">
+                            <Input
+                              type="number"
+                              min="0"
+                              max={returnable}
+                              step="0.001"
+                              placeholder={`Retur (maks ${returnable})`}
+                              value={currentReturn.qty}
+                              onChange={(event) =>
+                                setReturnForm((f) => ({
+                                  ...f,
+                                  [item.id]: {
+                                    ...currentReturn,
+                                    qty: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                            <Input
+                              placeholder="Alasan retur"
+                              value={currentReturn.reason}
+                              onChange={(event) =>
+                                setReturnForm((f) => ({
+                                  ...f,
+                                  [item.id]: {
+                                    ...currentReturn,
+                                    reason: event.target.value,
+                                  },
+                                }))
+                              }
+                            />
+                          </div>
                         )}
                       </div>
                     );
@@ -390,6 +454,43 @@ export default function PurchasesPage() {
                         Batalkan PO
                       </Button>
                     </div>
+                  )}
+                {canManage &&
+                  (detail.status === "RECEIVED" ||
+                    detail.status === "PARTIAL") && (
+                    <Button
+                      variant="outline"
+                      className="text-destructive"
+                      disabled={returnPurchase.isPending}
+                      onClick={() => {
+                        const items = Object.entries(returnForm)
+                          .filter(
+                            ([, value]) =>
+                              Number(value.qty) > 0 &&
+                              value.reason.trim().length >= 3,
+                          )
+                          .map(([purchaseItemId, value]) => ({
+                            purchaseItemId,
+                            qty: value.qty,
+                            reason: value.reason,
+                          }));
+                        if (items.length === 0) {
+                          toast.error(
+                            "Isi qty dan alasan retur (min 3 karakter)",
+                          );
+                          return;
+                        }
+                        returnPurchase.mutate({
+                          merchantId,
+                          purchaseId: detail.id,
+                          items,
+                        });
+                      }}
+                    >
+                      {returnPurchase.isPending
+                        ? "Memproses..."
+                        : "Retur Barang"}
+                    </Button>
                   )}
               </div>
             </>
