@@ -17,15 +17,17 @@ const t = initTRPC.context<TRPCContext>().create({
   transformer: superjson,
   errorFormatter({ shape, error }) {
     const appError = error.cause instanceof AppError ? error.cause : undefined;
+    const zodError =
+      error.cause instanceof z.ZodError ? error.cause : undefined;
     return {
       ...shape,
+      message: zodError?.issues[0]?.message ?? shape.message,
       data: {
         ...shape.data,
         httpStatus: appError?.httpStatus ?? shape.data.httpStatus,
         appCode: appError?.code ?? null,
         details: appError?.details ?? null,
-        zodError:
-          error.cause instanceof z.ZodError ? error.cause.flatten() : null,
+        zodError: zodError ? zodError.flatten() : null,
       },
     };
   },

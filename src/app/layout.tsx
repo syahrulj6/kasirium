@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Toaster } from "sonner";
 
+import { ThemedToaster } from "~/components/themed-toaster";
 import { ThemeProvider } from "~/components/theme-provider";
 import { TRPCProvider } from "~/trpc/react";
 import "~/styles/globals.css";
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           <TRPCProvider>
             {children}
-            <Toaster position="top-center" />
+            <ThemedToaster />
           </TRPCProvider>
         </ThemeProvider>
       </body>

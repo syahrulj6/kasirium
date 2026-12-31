@@ -38,7 +38,7 @@ describe("parseCsv", () => {
 describe("midtrans provider", () => {
   it("verifies webhook signature and maps settlement to payment.paid", async () => {
     vi.stubEnv("MIDTRANS_SERVER_KEY", "test-server-key");
-    const orderId = "INV-BILL/202601/0001";
+    const orderId = "INV-BILL-202601-0001";
     const statusCode = "200";
     const grossAmount = "99000.00";
     const signature = buildMidtransSignature({
@@ -112,7 +112,7 @@ describe("midtrans provider", () => {
     const result = await midtransProvider.createCheckout({
       merchantId: "m-1",
       invoiceId: "inv-1",
-      invoiceNo: "INV-BILL/202601/0001",
+      invoiceNo: "INV-BILL-202601-0001",
       amount: "99000",
       currency: "IDR",
       customerEmail: "owner@test.local",
@@ -133,12 +133,55 @@ describe("midtrans provider", () => {
       `Basic ${Buffer.from("test-server-key:").toString("base64")}`,
     );
     const body = JSON.parse(String(init.body)) as {
-      transaction_details: { order_id: string; gross_amount: string };
+      transaction_details: { order_id: string; gross_amount: number };
     };
     expect(body.transaction_details).toEqual({
-      order_id: "INV-BILL/202601/0001",
-      gross_amount: "99000",
+      order_id: "INV-BILL-202601-0001",
+      gross_amount: 99000,
     });
     expect(crypto).toBeDefined();
+  });
+
+  it("rejects invoice numbers with characters not allowed by Midtrans", async () => {
+    vi.stubEnv("MIDTRANS_SERVER_KEY", "test-server-key");
+    await expect(
+      midtransProvider.createCheckout({
+        merchantId: "m-1",
+        invoiceId: "inv-1",
+        invoiceNo: "INV-BILL/202601/0001",
+        amount: "99000",
+        currency: "IDR",
+        successUrl: "http://localhost:4000/dashboard/billing",
+        failureUrl: "http://localhost:4000/dashboard/billing?status=failed",
+      }),
+    ).rejects.toThrow(/Nomor invoice tidak valid/);
+  });
+
+  it("surfaces Midtrans error messages", async () => {
+    vi.stubEnv("MIDTRANS_SERVER_KEY", "test-server-key");
+    vi.stubEnv("MIDTRANS_CLIENT_KEY", "test-client-key");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error_messages: ["transaction_details.order_id is invalid"],
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    await expect(
+      midtransProvider.createCheckout({
+        merchantId: "m-1",
+        invoiceId: "inv-1",
+        invoiceNo: "INV-BILL-202601-0001",
+        amount: "99000",
+        currency: "IDR",
+        successUrl: "http://localhost:4000/dashboard/billing",
+        failureUrl: "http://localhost:4000/dashboard/billing?status=failed",
+      }),
+    ).rejects.toThrow(/order_id is invalid/);
   });
 });

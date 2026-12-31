@@ -71,12 +71,12 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         {info && (
-          <div className="mb-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+          <div className="mb-4 rounded-md border border-success/40 bg-success p-3 text-sm text-success-foreground">
             {info}
           </div>
         )}
         {(serverError ?? initialError) && (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {serverError ?? initialError}
           </div>
         )}

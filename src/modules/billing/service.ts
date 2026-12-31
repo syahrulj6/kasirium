@@ -135,13 +135,13 @@ async function nextInvoiceNo(
   const lockKey = `billing-invoice:${dateKey}`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
-  const prefix = `INV-BILL/${dateKey}/`;
+  const prefix = `INV-BILL-${dateKey}-`;
   const last = await tx.billingInvoice.findFirst({
     where: { invoiceNo: { startsWith: prefix } },
     orderBy: { invoiceNo: "desc" },
     select: { invoiceNo: true },
   });
-  const lastSeq = last ? Number(last.invoiceNo.split("/").pop()) || 0 : 0;
+  const lastSeq = last ? Number(last.invoiceNo.split("-").pop()) || 0 : 0;
   return `${prefix}${String(lastSeq + 1).padStart(4, "0")}`;
 }
 

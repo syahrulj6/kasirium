@@ -12,6 +12,7 @@ import {
   createSaleSchema,
   getSaleSchema,
   listSalesSchema,
+  previewSaleSchema,
   refundSaleSchema,
   voidSaleSchema,
 } from "~/modules/sales/schemas";
@@ -19,6 +20,7 @@ import {
   createSale,
   getSale,
   listSales,
+  previewSale,
   refundSale,
   voidSale,
 } from "~/modules/sales/service";
@@ -45,6 +47,16 @@ export const salesRouter = createTRPCRouter({
         input,
       });
     }),
+
+  preview: outletProcedure("sale.create")
+    .input(previewSaleSchema)
+    .query(({ input }) =>
+      previewSale({
+        merchantId: input.merchantId,
+        outletId: input.outletId,
+        input,
+      }),
+    ),
 
   list: scopedProcedure.input(listSalesSchema).query(({ ctx, input }) =>
     listSales({

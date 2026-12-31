@@ -350,6 +350,93 @@ describe("phase 7 gateway, reports, csv, purchase return", () => {
     expect(exported.content).toContain("15000");
   });
 
+  it("returns readable POS validation errors and preview matches checkout", async () => {
+    const setup = await setupOwner();
+    const { caller, merchantId, outletId, suffix } = setup;
+
+    const tax = await caller.catalog.createTax({
+      merchantId,
+      name: `PPN ${suffix}`,
+      rate: "10",
+      isInclusive: false,
+      isDefault: false,
+    });
+    const product = await caller.catalog.createProduct({
+      merchantId,
+      name: `Produk Pajak ${suffix}`,
+      sku: `SKU-TAX-${suffix}`,
+      price: "10000",
+      costPrice: "5000",
+      unit: "pcs",
+      minStock: "0",
+      trackStock: true,
+      isSellable: true,
+      isActive: true,
+      taxId: tax.id,
+      initialStock: "5",
+      initialOutletId: outletId,
+    });
+    const methods = await caller.catalog.listPaymentMethods({ merchantId });
+    const qris = methods.find((method) => method.code === "QRIS");
+    expect(qris).toBeDefined();
+    if (!qris) return;
+    await caller.shift.open({ merchantId, outletId, openingCash: "0" });
+
+    const preview = await caller.sales.preview({
+      merchantId,
+      outletId,
+      items: [{ productId: product.id, qty: "2" }],
+    });
+    expect(preview.subtotal).toBe("20000");
+    expect(preview.taxTotal).toBe("2000");
+    expect(preview.total).toBe("22000");
+
+    await expect(
+      caller.sales.create({
+        merchantId,
+        outletId,
+        items: [{ productId: product.id, qty: "2" }],
+        tenders: [],
+      }),
+    ).rejects.toThrow(/Pilih metode pembayaran/);
+
+    await expect(
+      caller.sales.create({
+        merchantId,
+        outletId,
+        items: [{ productId: product.id, qty: "2" }],
+        tenders: [{ paymentMethodId: qris.id, amount: "0" }],
+      }),
+    ).rejects.toThrow(/Nominal pembayaran harus lebih dari 0/);
+
+    await expect(
+      caller.sales.create({
+        merchantId,
+        outletId,
+        items: [{ productId: product.id, qty: "2" }],
+        tenders: [{ paymentMethodId: qris.id, amount: "10000" }],
+      }),
+    ).rejects.toThrow(/Total pembayaran kurang/);
+
+    await expect(
+      caller.sales.create({
+        merchantId,
+        outletId,
+        items: [{ productId: product.id, qty: "2" }],
+        tenders: [{ paymentMethodId: qris.id, amount: "30000" }],
+      }),
+    ).rejects.toThrow(/melebihi sisa tagihan/);
+
+    const sale = await caller.sales.create({
+      merchantId,
+      outletId,
+      items: [{ productId: product.id, qty: "2" }],
+      tenders: [{ paymentMethodId: qris.id, amount: "22000" }],
+    });
+    expect(sale.total).toBe("22000");
+    expect(sale.status).toBe("PAID");
+  });
+
   it("handles purchase return with stock validation", async () => {
     const setup = await setupOwner();
     const { caller, merchantId, outletId, suffix } = setup;

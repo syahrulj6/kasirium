@@ -22,6 +22,7 @@ import {
 import type {
   CreateSaleInput,
   ListSalesInput,
+  PreviewSaleInput,
   RefundSaleInput,
 } from "~/modules/sales/schemas";
 
@@ -207,6 +208,170 @@ function checkDiscountLimit(
   }
 }
 
+type SaleDraftInput = {
+  items: Array<{
+    productId: string;
+    qty: string;
+    notes?: string;
+    discount?: {
+      type: "PERCENT" | "AMOUNT";
+      value: string;
+      reason?: string;
+    };
+  }>;
+  discount?: {
+    type: "PERCENT" | "AMOUNT";
+    value: string;
+    reason?: string;
+  };
+  taxId?: string;
+};
+
+function toSaleAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  return new AppError(
+    "BAD_REQUEST",
+    error instanceof Error ? error.message : "Gagal menghitung penjualan",
+  );
+}
+
+async function calculateSaleDraft(
+  tx: TransactionClient,
+  params: {
+    merchantId: string;
+    outletId: string;
+    input: SaleDraftInput;
+  },
+) {
+  const { merchantId, outletId, input } = params;
+  const productIds = [...new Set(input.items.map((item) => item.productId))];
+  const products = await tx.product.findMany({
+    where: {
+      id: { in: productIds },
+      merchantId,
+      deletedAt: null,
+    },
+    include: {
+      tax: true,
+      productOutlets: { where: { outletId } },
+    },
+  });
+
+  if (products.length !== productIds.length) {
+    throw new AppError("NOT_FOUND", "Ada produk yang tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+
+  const productById = new Map(products.map((product) => [product.id, product]));
+
+  const saleTax = input.taxId
+    ? await tx.tax.findFirst({
+        where: { id: input.taxId, merchantId, isActive: true },
+      })
+    : null;
+  if (input.taxId && !saleTax) {
+    throw new AppError("NOT_FOUND", "Pajak tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+
+  const calcItems = input.items.map((item) => {
+    const product = productById.get(item.productId);
+    if (!product) {
+      throw new AppError("NOT_FOUND", "Produk tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (!product.isActive || !product.isSellable) {
+      throw new AppError(
+        "PRODUCT_NOT_SELLABLE",
+        `Produk ${product.name} tidak dapat dijual`,
+        { httpStatus: 400 },
+      );
+    }
+
+    const override = product.productOutlets[0];
+    const unitPrice = override?.price ?? product.price;
+    const unitCost = override?.costPrice ?? product.costPrice;
+    const tax = product.tax ?? saleTax;
+
+    return {
+      product,
+      unitPrice: unitPrice.toString(),
+      unitCost: unitCost.toString(),
+      tax: tax
+        ? { rate: tax.rate.toString(), isInclusive: tax.isInclusive }
+        : undefined,
+    };
+  });
+
+  let calc;
+  try {
+    calc = calculateSale({
+      items: calcItems.map((item, index) => {
+        const inputItem = input.items[index];
+        return {
+          qty: inputItem?.qty ?? "0",
+          unitPrice: item.unitPrice,
+          discount: inputItem?.discount
+            ? {
+                type: inputItem.discount.type,
+                value: inputItem.discount.value,
+              }
+            : undefined,
+          tax: item.tax,
+        };
+      }),
+      saleDiscount: input.discount
+        ? { type: input.discount.type, value: input.discount.value }
+        : undefined,
+    });
+  } catch (error) {
+    throw toSaleAppError(error);
+  }
+
+  return { calc, calcItems, saleTax };
+}
+
+export async function previewSale(params: {
+  merchantId: string;
+  outletId: string;
+  input: PreviewSaleInput;
+}) {
+  return withTransaction(async (tx) => {
+    const { calc, calcItems } = await calculateSaleDraft(tx, {
+      merchantId: params.merchantId,
+      outletId: params.outletId,
+      input: params.input,
+    });
+
+    return {
+      items: calc.items.map((item, index) => {
+        const productInfo = calcItems[index]!;
+        return {
+          productId: productInfo.product.id,
+          productName: productInfo.product.name,
+          qty: item.qty.toString(),
+          unitPrice: item.unitPrice.toString(),
+          discountAmount: item.itemDiscountAmount
+            .plus(item.saleDiscountShare)
+            .toString(),
+          taxAmount: item.taxAmount.toString(),
+          lineTotal: item.lineTotal.toString(),
+        };
+      }),
+      subtotal: calc.subtotal.toString(),
+      itemDiscountTotal: calc.itemDiscountTotal.toString(),
+      saleDiscountTotal: calc.saleDiscountTotal.toString(),
+      discountTotal: calc.discountTotal.toString(),
+      taxableAmount: calc.taxableAmount.toString(),
+      taxTotal: calc.taxTotal.toString(),
+      total: calc.total.toString(),
+    };
+  });
+}
+
 export async function createSale(params: {
   merchantId: string;
   outlet: { id: string; code: string };
@@ -262,39 +427,11 @@ export async function createSale(params: {
       );
     }
 
-    const productIds = [...new Set(input.items.map((item) => item.productId))];
-    const products = await tx.product.findMany({
-      where: {
-        id: { in: productIds },
-        merchantId,
-        deletedAt: null,
-      },
-      include: {
-        tax: true,
-        productOutlets: { where: { outletId: outlet.id } },
-      },
+    const { calc, calcItems, saleTax } = await calculateSaleDraft(tx, {
+      merchantId,
+      outletId: outlet.id,
+      input,
     });
-
-    if (products.length !== productIds.length) {
-      throw new AppError("NOT_FOUND", "Ada produk yang tidak ditemukan", {
-        httpStatus: 404,
-      });
-    }
-
-    const productById = new Map(
-      products.map((product) => [product.id, product]),
-    );
-
-    const saleTax = input.taxId
-      ? await tx.tax.findFirst({
-          where: { id: input.taxId, merchantId, isActive: true },
-        })
-      : null;
-    if (input.taxId && !saleTax) {
-      throw new AppError("NOT_FOUND", "Pajak tidak ditemukan", {
-        httpStatus: 404,
-      });
-    }
 
     const hasDiscount =
       Boolean(input.discount) ||
@@ -306,56 +443,6 @@ export async function createSale(params: {
         { httpStatus: 403 },
       );
     }
-
-    const calcItems = input.items.map((item) => {
-      const product = productById.get(item.productId);
-      if (!product) {
-        throw new AppError("NOT_FOUND", "Produk tidak ditemukan", {
-          httpStatus: 404,
-        });
-      }
-      if (!product.isActive || !product.isSellable) {
-        throw new AppError(
-          "PRODUCT_NOT_SELLABLE",
-          `Produk ${product.name} tidak dapat dijual`,
-          { httpStatus: 400 },
-        );
-      }
-
-      const override = product.productOutlets[0];
-      const unitPrice = override?.price ?? product.price;
-      const unitCost = override?.costPrice ?? product.costPrice;
-      const tax = product.tax ?? saleTax;
-
-      return {
-        product,
-        unitPrice: unitPrice.toString(),
-        unitCost: unitCost.toString(),
-        tax: tax
-          ? { rate: tax.rate.toString(), isInclusive: tax.isInclusive }
-          : undefined,
-      };
-    });
-
-    const calc = calculateSale({
-      items: calcItems.map((item, index) => {
-        const inputItem = input.items[index];
-        return {
-          qty: inputItem?.qty ?? "0",
-          unitPrice: item.unitPrice,
-          discount: inputItem?.discount
-            ? {
-                type: inputItem.discount.type,
-                value: inputItem.discount.value,
-              }
-            : undefined,
-          tax: item.tax,
-        };
-      }),
-      saleDiscount: input.discount
-        ? { type: input.discount.type, value: input.discount.value }
-        : undefined,
-    });
 
     const netBeforeSale = calc.items.reduce(
       (sum, item) => sum.plus(item.subtotal.minus(item.itemDiscountAmount)),
@@ -397,14 +484,19 @@ export async function createSale(params: {
       );
     }
 
-    const tenderCalc = calculateTenders({
-      total: calc.total,
-      tenders: input.tenders.map((tender) => ({
-        type: methodById.get(tender.paymentMethodId)!.type,
-        amount: tender.amount,
-        tenderedAmount: tender.tenderedAmount,
-      })),
-    });
+    let tenderCalc;
+    try {
+      tenderCalc = calculateTenders({
+        total: calc.total,
+        tenders: input.tenders.map((tender) => ({
+          type: methodById.get(tender.paymentMethodId)!.type,
+          amount: tender.amount,
+          tenderedAmount: tender.tenderedAmount,
+        })),
+      });
+    } catch (error) {
+      throw toSaleAppError(error);
+    }
 
     const customerId = input.customerId ?? null;
     const creditTotal = tenderCalc.creditTotal;
@@ -993,14 +1085,19 @@ export async function refundSale(params: {
       };
     });
 
-    const refundCalc = calculateRefund(
-      refundInputs.map((entry) => ({
-        qty: entry.saleItem.qty.toString(),
-        refundQty: entry.refundQty,
-        lineTotal: entry.saleItem.lineTotal.toString(),
-        taxTotal: entry.saleItem.taxTotal.toString(),
-      })),
-    );
+    let refundCalc;
+    try {
+      refundCalc = calculateRefund(
+        refundInputs.map((entry) => ({
+          qty: entry.saleItem.qty.toString(),
+          refundQty: entry.refundQty,
+          lineTotal: entry.saleItem.lineTotal.toString(),
+          taxTotal: entry.saleItem.taxTotal.toString(),
+        })),
+      );
+    } catch (error) {
+      throw toSaleAppError(error);
+    }
 
     const method = await tx.paymentMethod.findFirst({
       where: {

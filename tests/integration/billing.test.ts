@@ -237,7 +237,7 @@ describe("phase 5 billing and entitlement", () => {
       planId: growth.id,
       billingCycle: "MONTHLY",
     });
-    expect(invoice.invoiceNo).toMatch(/^INV-BILL\/\d{6}\/\d{4}$/);
+    expect(invoice.invoiceNo).toMatch(/^INV-BILL-\d{6}-\d{4}$/);
     expect(invoice.reused).toBe(false);
     expect(invoice.instructions.accountNumber).toBeDefined();
 

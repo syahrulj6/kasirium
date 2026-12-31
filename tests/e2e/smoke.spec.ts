@@ -71,6 +71,15 @@ test("sidebar navigation and POS layout work for seeded admin", async ({
   await page.waitForURL("**/pos/**");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Checkout/ })).toBeVisible();
+
+  await page.getByTestId("pos-product-card").first().click();
+  await page.getByRole("button", { name: "QRIS", exact: true }).click();
+  await expect(page.getByLabel("Nominal").first()).not.toHaveValue("");
+  await expect(page.getByText("Sisa tagihan:")).toBeVisible();
+
+  await page.getByRole("button", { name: "Ganti tema" }).click();
+  await page.getByRole("menuitem", { name: "Terang" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
 test("billing pages render for seeded owner and platform admin", async ({

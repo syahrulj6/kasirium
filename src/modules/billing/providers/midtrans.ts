@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 
+import { logger } from "~/server/logger";
 import type { BillingProvider } from "~/modules/billing/providers/types";
 
 export function isMidtransConfigured(): boolean {
@@ -66,6 +67,17 @@ export const midtransProvider: BillingProvider = {
       throw new Error("MIDTRANS_SERVER_KEY belum diatur");
     }
 
+    if (!/^[A-Za-z0-9._~-]{1,50}$/.test(input.invoiceNo)) {
+      throw new Error(
+        "Nomor invoice tidak valid untuk Midtrans (hanya alfanumerik dan - _ ~ . maksimal 50 karakter)",
+      );
+    }
+
+    const grossAmount = Math.round(Number(input.amount));
+    if (!Number.isFinite(grossAmount) || grossAmount <= 0) {
+      throw new Error("Nominal invoice tidak valid untuk Midtrans");
+    }
+
     const response = await fetch(`${snapBaseUrl()}/snap/v1/transactions`, {
       method: "POST",
       headers: {
@@ -76,7 +88,7 @@ export const midtransProvider: BillingProvider = {
       body: JSON.stringify({
         transaction_details: {
           order_id: input.invoiceNo,
-          gross_amount: input.amount,
+          gross_amount: grossAmount,
         },
         ...(input.customerEmail
           ? { customer_details: { email: input.customerEmail } }
@@ -89,7 +101,33 @@ export const midtransProvider: BillingProvider = {
     });
 
     if (!response.ok) {
-      throw new Error(`Midtrans gagal membuat transaksi (${response.status})`);
+      const responseText = await response.text();
+      let detail = responseText.slice(0, 500);
+      try {
+        const parsed = JSON.parse(responseText) as {
+          error_messages?: string[];
+          status_message?: string;
+        };
+        const messages = parsed.error_messages?.length
+          ? parsed.error_messages
+          : parsed.status_message
+            ? [parsed.status_message]
+            : [];
+        if (messages.length > 0) detail = messages.join("; ");
+      } catch {
+        // Keep raw response snippet as detail.
+      }
+      logger.warn(
+        {
+          status: response.status,
+          body: responseText.slice(0, 2000),
+          invoiceNo: input.invoiceNo,
+        },
+        "Midtrans createCheckout failed",
+      );
+      throw new Error(
+        `Midtrans gagal membuat transaksi (${response.status}): ${detail}`,
+      );
     }
 
     const data = (await response.json()) as {

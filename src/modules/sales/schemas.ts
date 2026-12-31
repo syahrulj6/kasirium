@@ -33,7 +33,10 @@ const saleItemSchema = z.object({
 
 const tenderSchema = z.object({
   paymentMethodId: z.uuid(),
-  amount: moneySchema,
+  amount: moneySchema.refine(
+    (value) => Number(value) > 0,
+    "Nominal pembayaran harus lebih dari 0",
+  ),
   tenderedAmount: moneySchema.optional(),
   referenceNo: z.string().trim().max(100).optional(),
 });
@@ -46,6 +49,12 @@ export const createSaleSchema = outletScopeSchema.extend({
   tenders: z.array(tenderSchema).min(1, "Pilih metode pembayaran"),
   notes: z.string().trim().max(500).optional(),
   idempotencyKey: z.string().trim().min(8).max(100).optional(),
+});
+
+export const previewSaleSchema = outletScopeSchema.extend({
+  items: z.array(saleItemSchema).min(1, "Keranjang tidak boleh kosong"),
+  discount: discountSchema.optional(),
+  taxId: z.uuid().optional(),
 });
 
 export const listSalesSchema = permissionScopeSchema.extend({
@@ -92,5 +101,6 @@ export const refundSaleSchema = outletScopeSchema.extend({
 });
 
 export type CreateSaleInput = z.infer<typeof createSaleSchema>;
+export type PreviewSaleInput = z.infer<typeof previewSaleSchema>;
 export type ListSalesInput = z.infer<typeof listSalesSchema>;
 export type RefundSaleInput = z.infer<typeof refundSaleSchema>;

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
+import { ThemeToggle } from "~/components/theme-toggle";
 import { auth } from "~/server/auth/auth";
 import { db } from "~/server/db";
 
@@ -32,7 +33,12 @@ export default async function PosLayout({ children }: { children: ReactNode }) {
             Kasirium POS
           </span>
         </div>
-        <span className="text-sm text-muted-foreground">{user.name}</span>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-sm text-muted-foreground sm:inline">
+            {user.name}
+          </span>
+          <ThemeToggle />
+        </div>
       </header>
       <main className="mx-auto w-full max-w-[1400px] p-4">{children}</main>
     </div>
