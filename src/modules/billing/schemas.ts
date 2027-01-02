@@ -27,6 +27,14 @@ export const createCheckoutSchema = permissionScopeSchema.extend({
   invoiceId: z.uuid(),
 });
 
+export const cancelPendingPaymentSchema = permissionScopeSchema.extend({
+  paymentId: z.uuid(),
+});
+
+export const syncPaymentSchema = permissionScopeSchema.extend({
+  invoiceId: z.uuid(),
+});
+
 export const listInvoicesSchema = permissionScopeSchema.extend({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

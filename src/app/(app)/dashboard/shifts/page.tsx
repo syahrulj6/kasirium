@@ -41,6 +41,13 @@ export default function ShiftsPage() {
   const [openNotes, setOpenNotes] = useState("");
   const [actualCash, setActualCash] = useState("");
   const [closeNotes, setCloseNotes] = useState("");
+  const [cashDialogOpen, setCashDialogOpen] = useState(false);
+  const [cashForm, setCashForm] = useState({
+    type: "CASH_IN" as "CASH_IN" | "CASH_OUT",
+    amount: "",
+    reason: "",
+    notes: "",
+  });
 
   const outlets = api.merchant.outlets.useQuery(
     { merchantId: merchantId ?? "" },
@@ -61,6 +68,26 @@ export default function ShiftsPage() {
     { merchantId: merchantId ?? "", page: 1, pageSize: 20 },
     { enabled: Boolean(merchantId) },
   );
+  const cashMovements = api.shift.cashMovements.useQuery(
+    {
+      merchantId: merchantId ?? "",
+      shiftId: currentShift.data?.id,
+      page: 1,
+      pageSize: 50,
+    },
+    { enabled: Boolean(merchantId && currentShift.data?.id) },
+  );
+
+  const addCashMovement = api.shift.cashMovement.useMutation({
+    onSuccess: async () => {
+      toast.success("Mutasi kas dicatat");
+      setCashForm({ type: "CASH_IN", amount: "", reason: "", notes: "" });
+      setCashDialogOpen(false);
+      await utils.shift.current.invalidate();
+      await utils.shift.cashMovements.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   const openShift = api.shift.open.useMutation({
     onSuccess: async () => {
@@ -161,6 +188,38 @@ export default function ShiftsPage() {
                     Tutup Shift
                   </Button>
                 )}
+                {can("shift.open") && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCashForm({
+                          type: "CASH_IN",
+                          amount: "",
+                          reason: "",
+                          notes: "",
+                        });
+                        setCashDialogOpen(true);
+                      }}
+                    >
+                      Kas Masuk
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCashForm({
+                          type: "CASH_OUT",
+                          amount: "",
+                          reason: "",
+                          notes: "",
+                        });
+                        setCashDialogOpen(true);
+                      }}
+                    >
+                      Kas Keluar
+                    </Button>
+                  </>
+                )}
                 <Button asChild variant="outline">
                   <Link href={`/pos/${effectiveOutletId}`}>
                     <ShoppingCart className="size-4" />
@@ -168,6 +227,65 @@ export default function ShiftsPage() {
                   </Link>
                 </Button>
               </div>
+
+              {(cashMovements.data?.items.length ?? 0) > 0 && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">
+                        Total kas masuk
+                      </p>
+                      <p className="font-semibold tabular-nums">
+                        {formatRupiah(
+                          (cashMovements.data?.items ?? [])
+                            .filter((item) => item.type === "CASH_IN")
+                            .reduce(
+                              (sum, item) => sum + Number(item.amount),
+                              0,
+                            ),
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">
+                        Total kas keluar
+                      </p>
+                      <p className="font-semibold tabular-nums">
+                        {formatRupiah(
+                          (cashMovements.data?.items ?? [])
+                            .filter((item) => item.type === "CASH_OUT")
+                            .reduce(
+                              (sum, item) =>
+                                sum + Math.abs(Number(item.amount)),
+                              0,
+                            ),
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2 text-xs">
+                    {cashMovements.data?.items
+                      .filter(
+                        (item) =>
+                          item.type === "CASH_IN" || item.type === "CASH_OUT",
+                      )
+                      .map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span>
+                            {item.type === "CASH_IN" ? "Masuk" : "Keluar"} ·{" "}
+                            {item.notes ?? "-"}
+                          </span>
+                          <span className="tabular-nums">
+                            {formatRupiah(Math.abs(Number(item.amount)))}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             can("shift.open") && (
@@ -331,6 +449,99 @@ export default function ShiftsPage() {
                 disabled={openShift.isPending || !effectiveOutletId}
               >
                 {openShift.isPending ? "Membuka..." : "Buka Shift"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cashDialogOpen} onOpenChange={setCashDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {cashForm.type === "CASH_IN" ? "Kas Masuk" : "Kas Keluar"}
+            </DialogTitle>
+            <DialogDescription>
+              Mutasi kas akan memengaruhi perhitungan kas seharusnya shift.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!shift) return;
+              addCashMovement.mutate({
+                merchantId,
+                shiftId: shift.id,
+                type: cashForm.type,
+                amount: cashForm.amount,
+                reason: cashForm.reason,
+                notes: cashForm.notes || undefined,
+              });
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Tipe" htmlFor="cash-type">
+                <select
+                  id="cash-type"
+                  className={selectClassName}
+                  value={cashForm.type}
+                  onChange={(event) =>
+                    setCashForm((f) => ({
+                      ...f,
+                      type: event.target.value as "CASH_IN" | "CASH_OUT",
+                    }))
+                  }
+                >
+                  <option value="CASH_IN">Kas Masuk</option>
+                  <option value="CASH_OUT">Kas Keluar</option>
+                </select>
+              </FormField>
+              <FormField label="Nominal" htmlFor="cash-amount">
+                <Input
+                  id="cash-amount"
+                  type="number"
+                  min="0"
+                  value={cashForm.amount}
+                  onChange={(event) =>
+                    setCashForm((f) => ({
+                      ...f,
+                      amount: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </FormField>
+            </div>
+            <FormField label="Alasan" htmlFor="cash-reason">
+              <Input
+                id="cash-reason"
+                value={cashForm.reason}
+                onChange={(event) =>
+                  setCashForm((f) => ({ ...f, reason: event.target.value }))
+                }
+                required
+              />
+            </FormField>
+            <FormField label="Catatan (opsional)" htmlFor="cash-notes">
+              <Input
+                id="cash-notes"
+                value={cashForm.notes}
+                onChange={(event) =>
+                  setCashForm((f) => ({ ...f, notes: event.target.value }))
+                }
+              />
+            </FormField>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCashDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={addCashMovement.isPending}>
+                {addCashMovement.isPending ? "Menyimpan..." : "Simpan"}
               </Button>
             </DialogFooter>
           </form>

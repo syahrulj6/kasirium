@@ -11,9 +11,12 @@ import { recordActivity, recordAudit } from "~/server/audit";
 import { saveBillingProof } from "~/server/storage/driver";
 import { getManualTransferInstructions } from "~/modules/billing/providers/manual";
 import {
+  getMidtransTransactionStatus,
   isMidtransConfigured,
+  mapMidtransStatus,
   midtransProvider,
 } from "~/modules/billing/providers/midtrans";
+import { handleBillingWebhook } from "~/modules/billing/webhook";
 import { createNotification } from "~/modules/notification/service";
 import {
   getEffectiveSubscription,
@@ -152,6 +155,7 @@ export async function createInvoice(params: {
   input: { planId: string; billingCycle: "MONTHLY" | "YEARLY" };
 }) {
   const { merchantId, userId, headers, input } = params;
+  await expireStalePendingPayments(merchantId);
 
   const result = await withTransaction(async (tx) => {
     const plan = await tx.plan.findFirst({
@@ -262,6 +266,140 @@ export async function createInvoice(params: {
   };
 }
 
+async function expireStalePendingPayments(merchantId: string) {
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await db.billingPayment.updateMany({
+    where: {
+      merchantId,
+      status: "PENDING",
+      OR: [
+        { invoice: { dueAt: { lt: new Date() } } },
+        { createdAt: { lt: cutoff } },
+      ],
+    },
+    data: { status: "FAILED" },
+  });
+}
+
+export async function cancelPendingPayment(params: {
+  merchantId: string;
+  paymentId: string;
+  userId: string;
+  headers: Headers;
+}) {
+  const { merchantId, paymentId, userId, headers } = params;
+  return withTransaction(async (tx) => {
+    const payment = await tx.billingPayment.findFirst({
+      where: { id: paymentId, merchantId },
+      include: { invoice: { select: { invoiceNo: true } } },
+    });
+    if (!payment) {
+      throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (payment.status !== "PENDING") {
+      throw new AppError("CONFLICT", "Pembayaran tidak dalam status PENDING", {
+        httpStatus: 409,
+      });
+    }
+
+    await tx.billingPayment.update({
+      where: { id: payment.id },
+      data: {
+        status: "FAILED",
+        rawPayload: {
+          ...(typeof payment.rawPayload === "object" &&
+          payment.rawPayload !== null
+            ? payment.rawPayload
+            : {}),
+          cancelledByUserId: userId,
+          cancelledAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    await recordAudit(tx, {
+      merchantId,
+      actorUserId: userId,
+      action: "billing.payment_cancelled",
+      entityType: "BillingPayment",
+      entityId: payment.id,
+      beforeData: { status: "PENDING" },
+      afterData: { status: "FAILED", invoiceNo: payment.invoice.invoiceNo },
+      headers,
+    });
+
+    return { paymentId: payment.id, status: "FAILED" };
+  });
+}
+
+export async function syncMidtransPayment(params: {
+  merchantId: string;
+  invoiceId: string;
+  userId: string;
+}) {
+  if (!isMidtransConfigured()) {
+    throw new AppError("BAD_REQUEST", "Midtrans belum dikonfigurasi");
+  }
+  const invoice = await db.billingInvoice.findFirst({
+    where: { id: params.invoiceId, merchantId: params.merchantId },
+    include: {
+      payments: {
+        where: { provider: "MIDTRANS" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+  });
+  if (!invoice) {
+    throw new AppError("NOT_FOUND", "Invoice tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+  const payment = invoice.payments[0];
+  if (!payment) {
+    throw new AppError("BAD_REQUEST", "Belum ada pembayaran Midtrans");
+  }
+
+  let statusData;
+  try {
+    statusData = await getMidtransTransactionStatus(invoice.invoiceNo);
+  } catch (error) {
+    throw new AppError(
+      "BAD_REQUEST",
+      error instanceof Error ? error.message : "Gagal cek status Midtrans",
+    );
+  }
+
+  const transactionStatus = statusData.transaction_status ?? "unknown";
+  const type = mapMidtransStatus(transactionStatus);
+  if (type && type !== "payment.pending") {
+    await handleBillingWebhook({
+      provider: "MIDTRANS",
+      event: {
+        eventId: `sync:${statusData.transaction_id ?? invoice.invoiceNo}:${transactionStatus}`,
+        type,
+        providerPaymentId: statusData.transaction_id ?? invoice.invoiceNo,
+        invoiceNo: invoice.invoiceNo,
+        amount: statusData.gross_amount ?? payment.amount.toString(),
+        paidAt: statusData.settlement_time
+          ? new Date(statusData.settlement_time)
+          : statusData.transaction_time
+            ? new Date(statusData.transaction_time)
+            : undefined,
+        raw: statusData,
+      },
+    });
+  }
+
+  return {
+    invoiceId: invoice.id,
+    transactionStatus,
+    mappedType: type ?? "unknown",
+  };
+}
+
 export async function createMidtransCheckout(params: {
   merchantId: string;
   invoiceId: string;
@@ -276,6 +414,7 @@ export async function createMidtransCheckout(params: {
   }
 
   const { merchantId, invoiceId, userId, headers } = params;
+  await expireStalePendingPayments(merchantId);
   const invoice = await db.billingInvoice.findFirst({
     where: { id: invoiceId, merchantId },
     include: {
@@ -463,6 +602,7 @@ export async function submitManualPayment(params: {
   };
 }) {
   const { merchantId, userId, headers, input } = params;
+  await expireStalePendingPayments(merchantId);
 
   return withTransaction(async (tx) => {
     const invoice = await tx.billingInvoice.findFirst({

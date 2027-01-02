@@ -320,7 +320,7 @@ export async function getUsage(merchantId: string, now: Date = new Date()) {
     db.sale.count({
       where: {
         merchantId,
-        status: { not: "VOID" },
+        status: { notIn: ["VOID", "PENDING_PAYMENT"] },
         soldAt: { gte: start, lt: end },
       },
     }),

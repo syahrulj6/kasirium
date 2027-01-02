@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+
 import { Prisma } from "~/generated/prisma/client";
 import { db } from "~/server/db";
 import {
@@ -6,13 +8,26 @@ import {
 } from "~/server/db/transaction";
 import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
+import { getAccessibleOutletIds } from "~/server/auth/authorize";
+import type { MembershipContext } from "~/server/auth/memberships";
 import { getMonthRange } from "~/lib/timezone";
+import { logger } from "~/server/logger";
 import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
-import { notifyLowStockIfNeeded } from "~/modules/notification/service";
+import {
+  createNotification,
+  notifyLowStockIfNeeded,
+} from "~/modules/notification/service";
 import {
   consumeStockForSale,
   restockForSale,
 } from "~/modules/inventory/service";
+import { getActiveMerchantGatewayConfig } from "~/modules/payment-gateway/service";
+import {
+  createMidtransQrisCharge,
+  getMidtransPosStatus,
+  mapMidtransPosStatus,
+  type MidtransPosWebhookEvent,
+} from "~/modules/payment-gateway/midtrans";
 import {
   calculateRefund,
   calculateSale,
@@ -22,6 +37,7 @@ import {
 import type {
   CreateSaleInput,
   ListSalesInput,
+  MidtransQrisSaleInput,
   PreviewSaleInput,
   RefundSaleInput,
 } from "~/modules/sales/schemas";
@@ -66,6 +82,11 @@ function mapPayment(payment: SaleWithRelations["payments"][number]) {
     referenceNo: payment.referenceNo,
     status: payment.status,
     paidAt: payment.paidAt,
+    provider: payment.provider,
+    providerOrderId: payment.providerOrderId,
+    providerPaymentId: payment.providerPaymentId,
+    qrUrl: payment.qrUrl,
+    expiresAt: payment.expiresAt,
   };
 }
 
@@ -334,6 +355,89 @@ async function calculateSaleDraft(
   return { calc, calcItems, saleTax };
 }
 
+type SaleDraft = Awaited<ReturnType<typeof calculateSaleDraft>>;
+
+async function persistSaleItems(
+  tx: TransactionClient,
+  params: {
+    saleId: string;
+    calc: SaleDraft["calc"];
+    calcItems: SaleDraft["calcItems"];
+    saleTax: SaleDraft["saleTax"];
+    input: SaleDraftInput;
+  },
+) {
+  const { saleId, calc, calcItems, saleTax, input } = params;
+  const saleItems = [];
+
+  for (let index = 0; index < calc.items.length; index += 1) {
+    const itemCalc = calc.items[index]!;
+    const productInfo = calcItems[index]!;
+    const inputItem = input.items[index]!;
+
+    const saleItem = await tx.saleItem.create({
+      data: {
+        saleId,
+        productId: productInfo.product.id,
+        productNameSnapshot: productInfo.product.name,
+        skuSnapshot: productInfo.product.sku,
+        qty: itemCalc.qty,
+        unitPrice: itemCalc.unitPrice,
+        unitCost: productInfo.unitCost,
+        discountTotal: itemCalc.itemDiscountAmount.plus(
+          itemCalc.saleDiscountShare,
+        ),
+        taxTotal: itemCalc.taxAmount,
+        lineTotal: itemCalc.lineTotal,
+        notes: inputItem.notes ?? null,
+      },
+    });
+    saleItems.push({ saleItem, itemCalc, productInfo });
+
+    if (inputItem.discount) {
+      await tx.saleDiscount.create({
+        data: {
+          saleId,
+          saleItemId: saleItem.id,
+          type: inputItem.discount.type,
+          value: inputItem.discount.value,
+          amount: itemCalc.itemDiscountAmount,
+          reason: inputItem.discount.reason ?? null,
+        },
+      });
+    }
+
+    if (itemCalc.taxAmount.gt(0) && productInfo.tax) {
+      const taxSource = productInfo.product.tax ?? saleTax;
+      await tx.saleTax.create({
+        data: {
+          saleId,
+          saleItemId: saleItem.id,
+          taxId: taxSource?.id ?? null,
+          nameSnapshot: taxSource?.name ?? "Pajak",
+          rate: productInfo.tax.rate,
+          isInclusive: productInfo.tax.isInclusive,
+          amount: itemCalc.taxAmount,
+        },
+      });
+    }
+  }
+
+  if (input.discount) {
+    await tx.saleDiscount.create({
+      data: {
+        saleId,
+        type: input.discount.type,
+        value: input.discount.value,
+        amount: calc.saleDiscountTotal,
+        reason: input.discount.reason ?? null,
+      },
+    });
+  }
+
+  return saleItems;
+}
+
 export async function previewSale(params: {
   merchantId: string;
   outletId: string;
@@ -409,7 +513,7 @@ export async function createSale(params: {
     const currentMonthSales = await tx.sale.count({
       where: {
         merchantId,
-        status: { not: "VOID" },
+        status: { notIn: ["VOID", "PENDING_PAYMENT"] },
         soldAt: { gte: monthStart, lt: monthEnd },
       },
     });
@@ -584,71 +688,13 @@ export async function createSale(params: {
       },
     });
 
-    const saleItems = [];
-    for (let index = 0; index < calc.items.length; index += 1) {
-      const itemCalc = calc.items[index]!;
-      const productInfo = calcItems[index]!;
-      const inputItem = input.items[index]!;
-
-      const saleItem = await tx.saleItem.create({
-        data: {
-          saleId: sale.id,
-          productId: productInfo.product.id,
-          productNameSnapshot: productInfo.product.name,
-          skuSnapshot: productInfo.product.sku,
-          qty: itemCalc.qty,
-          unitPrice: itemCalc.unitPrice,
-          unitCost: productInfo.unitCost,
-          discountTotal: itemCalc.itemDiscountAmount.plus(
-            itemCalc.saleDiscountShare,
-          ),
-          taxTotal: itemCalc.taxAmount,
-          lineTotal: itemCalc.lineTotal,
-          notes: inputItem.notes ?? null,
-        },
-      });
-      saleItems.push({ saleItem, itemCalc, productInfo });
-
-      if (inputItem.discount) {
-        await tx.saleDiscount.create({
-          data: {
-            saleId: sale.id,
-            saleItemId: saleItem.id,
-            type: inputItem.discount.type,
-            value: inputItem.discount.value,
-            amount: itemCalc.itemDiscountAmount,
-            reason: inputItem.discount.reason ?? null,
-          },
-        });
-      }
-
-      if (itemCalc.taxAmount.gt(0) && productInfo.tax) {
-        const taxSource = productInfo.product.tax ?? saleTax;
-        await tx.saleTax.create({
-          data: {
-            saleId: sale.id,
-            saleItemId: saleItem.id,
-            taxId: taxSource?.id ?? null,
-            nameSnapshot: taxSource?.name ?? "Pajak",
-            rate: productInfo.tax.rate,
-            isInclusive: productInfo.tax.isInclusive,
-            amount: itemCalc.taxAmount,
-          },
-        });
-      }
-    }
-
-    if (input.discount) {
-      await tx.saleDiscount.create({
-        data: {
-          saleId: sale.id,
-          type: input.discount.type,
-          value: input.discount.value,
-          amount: calc.saleDiscountTotal,
-          reason: input.discount.reason ?? null,
-        },
-      });
-    }
+    const saleItems = await persistSaleItems(tx, {
+      saleId: sale.id,
+      calc,
+      calcItems,
+      saleTax,
+      input,
+    });
 
     for (let index = 0; index < input.tenders.length; index += 1) {
       const tender = input.tenders[index]!;
@@ -768,6 +814,679 @@ export async function createSale(params: {
   });
 }
 
+type PendingSaleForVoid = {
+  id: string;
+  merchantId: string;
+  outletId: string;
+  cashierUserId: string;
+  receiptNo: string;
+  items: Array<{
+    productId: string;
+    qty: Prisma.Decimal;
+    unitCost: Prisma.Decimal;
+  }>;
+};
+
+async function voidPendingSaleTx(
+  tx: TransactionClient,
+  params: {
+    sale: PendingSaleForVoid;
+    reason: string;
+    userId: string | null;
+    headers?: Headers | null;
+    paymentStatus: "FAILED" | "VOIDED";
+    auditAction: string;
+    providerPaymentId?: string | null;
+    gatewayPayload?: Prisma.InputJsonValue;
+  },
+) {
+  const productIds = [
+    ...new Set(params.sale.items.map((item) => item.productId)),
+  ];
+  const products = await tx.product.findMany({
+    where: { id: { in: productIds } },
+    select: { id: true, trackStock: true },
+  });
+  const trackStock = new Map(
+    products.map((product) => [product.id, product.trackStock]),
+  );
+  const stockLines = params.sale.items
+    .filter((item) => trackStock.get(item.productId))
+    .map((item) => ({
+      productId: item.productId,
+      qty: item.qty.toString(),
+      unitCost: item.unitCost.toString(),
+    }));
+
+  if (stockLines.length > 0) {
+    await restockForSale(tx, {
+      merchantId: params.sale.merchantId,
+      outletId: params.sale.outletId,
+      userId: params.userId ?? params.sale.cashierUserId,
+      referenceId: params.sale.id,
+      movementType: "SALE_VOID",
+      items: stockLines,
+    });
+  }
+
+  await tx.payment.updateMany({
+    where: { saleId: params.sale.id, status: "PENDING" },
+    data: {
+      status: params.paymentStatus,
+      ...(params.providerPaymentId
+        ? { providerPaymentId: params.providerPaymentId }
+        : {}),
+      ...(params.gatewayPayload
+        ? { gatewayPayload: params.gatewayPayload }
+        : {}),
+    },
+  });
+
+  await tx.sale.update({
+    where: { id: params.sale.id },
+    data: {
+      status: "VOID",
+      voidedAt: new Date(),
+      voidedByUserId: params.userId ?? null,
+      voidReason: params.reason,
+    },
+  });
+
+  await recordActivity(tx, {
+    merchantId: params.sale.merchantId,
+    outletId: params.sale.outletId,
+    type: "SALE_VOIDED",
+    description: `Penjualan ${params.sale.receiptNo} dibatalkan: ${params.reason}`,
+    actorUserId: params.userId ?? params.sale.cashierUserId,
+    saleId: params.sale.id,
+    metadata: { reason: params.reason },
+  });
+  await recordAudit(tx, {
+    merchantId: params.sale.merchantId,
+    outletId: params.sale.outletId,
+    actorUserId: params.userId ?? params.sale.cashierUserId,
+    action: params.auditAction,
+    entityType: "Sale",
+    entityId: params.sale.id,
+    beforeData: { status: "PENDING_PAYMENT" },
+    afterData: { status: "VOID", reason: params.reason },
+    headers: params.headers ?? null,
+  });
+}
+
+export async function createMidtransQrisSale(params: {
+  merchantId: string;
+  outlet: { id: string; code: string };
+  userId: string;
+  canDiscount: boolean;
+  maxDiscountPercent: number | null;
+  headers: Headers;
+  input: MidtransQrisSaleInput;
+}) {
+  const { merchantId, outlet, userId, headers, input } = params;
+  const gateway = await getActiveMerchantGatewayConfig(merchantId);
+  if (!gateway) {
+    throw new AppError(
+      "BAD_REQUEST",
+      "Midtrans QRIS belum dikonfigurasi atau tidak aktif untuk merchant ini",
+    );
+  }
+
+  const methods = await db.paymentMethod.findMany({
+    where: {
+      code: "QRIS",
+      isActive: true,
+      OR: [{ merchantId: null }, { merchantId }],
+    },
+  });
+  const qrisMethod =
+    methods.find((method) => method.merchantId === merchantId) ?? methods[0];
+  if (!qrisMethod) {
+    throw new AppError(
+      "BAD_REQUEST",
+      "Metode pembayaran QRIS tidak ditemukan atau tidak aktif",
+    );
+  }
+
+  const created = await withTransaction(async (tx) => {
+    const merchant = await tx.merchant.findUniqueOrThrow({
+      where: { id: merchantId },
+      select: { requireShift: true, timezone: true },
+    });
+
+    await assertWritable(merchantId);
+    const { start: monthStart, end: monthEnd } = getMonthRange(
+      merchant.timezone,
+    );
+    const currentMonthSales = await tx.sale.count({
+      where: {
+        merchantId,
+        status: { notIn: ["VOID", "PENDING_PAYMENT"] },
+        soldAt: { gte: monthStart, lt: monthEnd },
+      },
+    });
+    await assertLimit(merchantId, "sale_monthly_limit", currentMonthSales, 1);
+
+    const shift = await tx.shift.findFirst({
+      where: { outletId: outlet.id, cashierUserId: userId, status: "OPEN" },
+      orderBy: { openedAt: "desc" },
+    });
+    if (merchant.requireShift && !shift) {
+      throw new AppError(
+        "SHIFT_REQUIRED",
+        "Buka shift terlebih dahulu sebelum membuat transaksi",
+        { httpStatus: 409 },
+      );
+    }
+
+    const { calc, calcItems, saleTax } = await calculateSaleDraft(tx, {
+      merchantId,
+      outletId: outlet.id,
+      input,
+    });
+
+    const hasDiscount =
+      Boolean(input.discount) ||
+      input.items.some((item) => Boolean(item.discount));
+    if (hasDiscount && !params.canDiscount) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Anda tidak memiliki izin memberikan diskon",
+        { httpStatus: 403 },
+      );
+    }
+    const netBeforeSale = calc.items.reduce(
+      (sum, item) => sum.plus(item.subtotal.minus(item.itemDiscountAmount)),
+      new D(0),
+    );
+    checkDiscountLimit(
+      input.discount,
+      netBeforeSale,
+      params.maxDiscountPercent,
+    );
+    for (let index = 0; index < input.items.length; index += 1) {
+      const discount = input.items[index]?.discount;
+      if (discount) {
+        checkDiscountLimit(
+          discount,
+          calc.items[index]?.subtotal ?? new D(0),
+          params.maxDiscountPercent,
+        );
+      }
+    }
+
+    if (input.customerId) {
+      const customer = await tx.customer.findFirst({
+        where: {
+          id: input.customerId,
+          merchantId,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!customer) {
+        throw new AppError("NOT_FOUND", "Pelanggan tidak ditemukan", {
+          httpStatus: 404,
+        });
+      }
+    }
+
+    const saleId = crypto.randomUUID();
+    const dateKey = formatDateKey(new Date(), merchant.timezone);
+    const receiptNo = await nextReceiptNo(tx, outlet, dateKey);
+
+    await tx.sale.create({
+      data: {
+        id: saleId,
+        merchantId,
+        outletId: outlet.id,
+        shiftId: shift?.id ?? null,
+        cashierUserId: userId,
+        customerId: input.customerId ?? null,
+        receiptNo,
+        status: "PENDING_PAYMENT",
+        subtotal: calc.subtotal,
+        itemDiscountTotal: calc.itemDiscountTotal,
+        saleDiscountTotal: calc.saleDiscountTotal,
+        discountTotal: calc.discountTotal,
+        taxableAmount: calc.taxableAmount,
+        taxTotal: calc.taxTotal,
+        total: calc.total,
+        paidTotal: "0",
+        changeTotal: "0",
+        notes: input.notes ?? null,
+        idempotencyKey: input.idempotencyKey ?? null,
+      },
+    });
+
+    const saleItems = await persistSaleItems(tx, {
+      saleId,
+      calc,
+      calcItems,
+      saleTax,
+      input,
+    });
+
+    const stockLines = saleItems
+      .filter(({ productInfo }) => productInfo.product.trackStock)
+      .map(({ itemCalc, productInfo }) => ({
+        productId: productInfo.product.id,
+        qty: itemCalc.qty.toString(),
+        unitCost: productInfo.unitCost,
+      }));
+    if (stockLines.length > 0) {
+      await consumeStockForSale(tx, {
+        merchantId,
+        outletId: outlet.id,
+        userId,
+        saleId,
+        items: stockLines,
+      });
+      await notifyLowStockIfNeeded(tx, {
+        merchantId,
+        outletId: outlet.id,
+        productIds: stockLines.map((line) => line.productId),
+      });
+    }
+
+    const payment = await tx.payment.create({
+      data: {
+        merchantId,
+        outletId: outlet.id,
+        saleId,
+        shiftId: shift?.id ?? null,
+        paymentMethodId: qrisMethod.id,
+        direction: "PAYMENT",
+        amount: calc.total,
+        status: "PENDING",
+        provider: "MIDTRANS",
+        providerOrderId: `POS-${saleId}`,
+      },
+    });
+
+    await recordAudit(tx, {
+      merchantId,
+      outletId: outlet.id,
+      actorUserId: userId,
+      action: "sale.midtrans_pending",
+      entityType: "Sale",
+      entityId: saleId,
+      afterData: {
+        receiptNo,
+        total: calc.total.toString(),
+        providerOrderId: `POS-${saleId}`,
+      },
+      headers,
+    });
+
+    return {
+      saleId,
+      receiptNo,
+      total: calc.total.toString(),
+      paymentId: payment.id,
+    };
+  });
+
+  const orderId = `POS-${created.saleId}`;
+  try {
+    const charge = await createMidtransQrisCharge({
+      serverKey: gateway.serverKey,
+      isProduction: gateway.isProduction,
+      orderId,
+      amount: created.total,
+      expiresMinutes: 15,
+    });
+
+    await db.payment.update({
+      where: { id: created.paymentId },
+      data: {
+        providerPaymentId: charge.providerPaymentId,
+        qrUrl: charge.qrUrl,
+        expiresAt: charge.expiresAt,
+        gatewayPayload: charge.raw,
+      },
+    });
+
+    return {
+      saleId: created.saleId,
+      receiptNo: created.receiptNo,
+      total: created.total,
+      qrUrl: charge.qrUrl,
+      expiresAt: charge.expiresAt,
+      paymentId: created.paymentId,
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Gagal membuat QR Midtrans";
+    await withTransaction(async (tx) => {
+      const sale = await tx.sale.findUnique({
+        where: { id: created.saleId },
+        include: { items: true },
+      });
+      if (sale?.status === "PENDING_PAYMENT") {
+        await voidPendingSaleTx(tx, {
+          sale,
+          reason: "Gagal membuat QR Midtrans",
+          userId,
+          headers,
+          paymentStatus: "FAILED",
+          auditAction: "sale.midtrans_charge_failed",
+        });
+      }
+    });
+    throw new AppError("BAD_REQUEST", message);
+  }
+}
+
+export async function cancelPendingMidtransPayment(params: {
+  merchantId: string;
+  outletId: string;
+  saleId: string;
+  userId: string;
+  headers: Headers;
+}) {
+  return withTransaction(async (tx) => {
+    const sale = await tx.sale.findFirst({
+      where: {
+        id: params.saleId,
+        merchantId: params.merchantId,
+        outletId: params.outletId,
+      },
+      include: { items: true },
+    });
+    if (!sale) {
+      throw new AppError("NOT_FOUND", "Penjualan tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (sale.status === "VOID") return { id: sale.id, status: "VOID" };
+    if (sale.status !== "PENDING_PAYMENT") {
+      throw new AppError(
+        "CONFLICT",
+        "Penjualan tidak dalam status menunggu pembayaran",
+        { httpStatus: 409 },
+      );
+    }
+    await voidPendingSaleTx(tx, {
+      sale,
+      reason: "Dibatalkan kasir",
+      userId: params.userId,
+      headers: params.headers,
+      paymentStatus: "VOIDED",
+      auditAction: "sale.pending_cancelled",
+    });
+    return { id: sale.id, status: "VOID" };
+  });
+}
+
+export async function applyPosMidtransEvent(event: MidtransPosWebhookEvent) {
+  const provider = "MIDTRANS";
+  return withTransaction(async (tx) => {
+    const existing = await tx.paymentWebhookEvent.findUnique({
+      where: {
+        provider_providerEventId: {
+          provider,
+          providerEventId: event.eventId,
+        },
+      },
+    });
+    if (existing) return { duplicate: true, processed: true };
+
+    const record = await tx.paymentWebhookEvent.create({
+      data: {
+        provider,
+        providerEventId: event.eventId,
+        eventType: event.type,
+        payload: event.raw as Prisma.InputJsonValue,
+      },
+    });
+
+    try {
+      const payment = await tx.payment.findFirst({
+        where: { provider, providerOrderId: event.providerOrderId },
+        include: { sale: { include: { items: true } } },
+      });
+      if (!payment) {
+        throw new Error(`Pembayaran ${event.providerOrderId} tidak ditemukan`);
+      }
+      const sale = payment.sale;
+
+      if (event.type === "payment.pending") {
+        if (payment.status === "PENDING") {
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: {
+              providerPaymentId: event.providerPaymentId,
+              gatewayPayload: event.raw as Prisma.InputJsonValue,
+            },
+          });
+        }
+      } else if (event.type === "payment.paid") {
+        const amount = event.amount ? new D(event.amount) : sale.total;
+        if (amount.lt(sale.total)) {
+          throw new Error("Nominal pembayaran kurang dari total tagihan");
+        }
+        if (sale.status === "PENDING_PAYMENT") {
+          const paidAt = event.paidAt ?? new Date();
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: {
+              status: "COMPLETED",
+              paidAt,
+              providerPaymentId: event.providerPaymentId,
+              amount: sale.total,
+              gatewayPayload: event.raw as Prisma.InputJsonValue,
+            },
+          });
+          await tx.sale.update({
+            where: { id: sale.id },
+            data: { status: "PAID", paidTotal: sale.total, changeTotal: "0" },
+          });
+          await tx.usageEvent.create({
+            data: {
+              merchantId: sale.merchantId,
+              featureCode: "sale_monthly_limit",
+              quantity: 1,
+              referenceType: "SALE",
+              referenceId: sale.id,
+            },
+          });
+          await recordActivity(tx, {
+            merchantId: sale.merchantId,
+            outletId: sale.outletId,
+            type: "SALE_CREATED",
+            description: `Penjualan ${sale.receiptNo} dibayar via Midtrans QRIS`,
+            actorUserId: sale.cashierUserId,
+            saleId: sale.id,
+            customerId: sale.customerId,
+            metadata: { total: sale.total.toString() },
+          });
+          await recordAudit(tx, {
+            merchantId: sale.merchantId,
+            outletId: sale.outletId,
+            actorUserId: sale.cashierUserId,
+            action: "sale.midtrans_paid",
+            entityType: "Sale",
+            entityId: sale.id,
+            beforeData: { status: "PENDING_PAYMENT" },
+            afterData: {
+              status: "PAID",
+              providerPaymentId: event.providerPaymentId,
+            },
+            headers: null,
+          });
+          await createNotification(tx, {
+            merchantId: sale.merchantId,
+            userId: null,
+            type: "PAYMENT_RECEIVED",
+            title: "Pembayaran QRIS diterima",
+            body: `Pembayaran ${sale.receiptNo} sebesar ${sale.total.toString()} telah diterima.`,
+          });
+        } else if (sale.status !== "PAID") {
+          throw new Error(
+            `Penjualan berstatus ${sale.status} tidak dapat dibayar`,
+          );
+        }
+      } else if (
+        event.type === "payment.failed" ||
+        event.type === "payment.expired"
+      ) {
+        if (sale.status === "PENDING_PAYMENT") {
+          await voidPendingSaleTx(tx, {
+            sale,
+            reason:
+              event.type === "payment.expired"
+                ? "Pembayaran QRIS kedaluwarsa"
+                : "Pembayaran QRIS gagal",
+            userId: null,
+            headers: null,
+            paymentStatus: "FAILED",
+            auditAction: "sale.midtrans_failed",
+            providerPaymentId: event.providerPaymentId,
+            gatewayPayload: event.raw as Prisma.InputJsonValue,
+          });
+        } else if (payment.status === "PENDING") {
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: {
+              status: "FAILED",
+              providerPaymentId: event.providerPaymentId,
+              gatewayPayload: event.raw as Prisma.InputJsonValue,
+            },
+          });
+        }
+      }
+
+      await tx.paymentWebhookEvent.update({
+        where: { id: record.id },
+        data: { processedAt: new Date() },
+      });
+      return { duplicate: false, processed: true };
+    } catch (error) {
+      await tx.paymentWebhookEvent.update({
+        where: { id: record.id },
+        data: {
+          error: error instanceof Error ? error.message : "Unknown error",
+        },
+      });
+      throw error;
+    }
+  });
+}
+
+export async function getPaymentStatus(params: {
+  merchantId: string;
+  saleId: string;
+  allowedOutletIds: string[] | null;
+}) {
+  const load = () =>
+    db.sale.findFirst({
+      where: { id: params.saleId, merchantId: params.merchantId },
+      include: {
+        payments: {
+          where: { provider: "MIDTRANS" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+  let sale = await load();
+  if (!sale) {
+    throw new AppError("NOT_FOUND", "Penjualan tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+  if (
+    params.allowedOutletIds !== null &&
+    !params.allowedOutletIds.includes(sale.outletId)
+  ) {
+    throw new AppError("FORBIDDEN", "Tidak ada akses ke outlet ini", {
+      httpStatus: 403,
+    });
+  }
+
+  let payment = sale.payments[0];
+
+  if (sale.status === "PENDING_PAYMENT" && payment?.status === "PENDING") {
+    if (payment.expiresAt && payment.expiresAt < new Date()) {
+      await withTransaction(async (tx) => {
+        const current = await tx.sale.findUnique({
+          where: { id: sale!.id },
+          include: { items: true },
+        });
+        if (current?.status === "PENDING_PAYMENT") {
+          await voidPendingSaleTx(tx, {
+            sale: current,
+            reason: "Pembayaran QRIS kedaluwarsa",
+            userId: null,
+            headers: null,
+            paymentStatus: "FAILED",
+            auditAction: "sale.midtrans_expired",
+          });
+        }
+      });
+    } else if (payment.providerOrderId) {
+      try {
+        const gateway = await getActiveMerchantGatewayConfig(params.merchantId);
+        if (gateway) {
+          const statusData = await getMidtransPosStatus({
+            serverKey: gateway.serverKey,
+            isProduction: gateway.isProduction,
+            orderId: payment.providerOrderId,
+          });
+          const transactionStatus = statusData.transaction_status ?? "unknown";
+          const type = mapMidtransPosStatus(transactionStatus);
+          if (type && type !== "payment.pending") {
+            const providerPaymentId =
+              statusData.transaction_id ??
+              payment.providerPaymentId ??
+              payment.providerOrderId;
+            await applyPosMidtransEvent({
+              eventId: `${providerPaymentId}:${transactionStatus}`,
+              type,
+              providerPaymentId,
+              providerOrderId: payment.providerOrderId,
+              amount: statusData.gross_amount,
+              paidAt: statusData.settlement_time
+                ? new Date(statusData.settlement_time)
+                : statusData.transaction_time
+                  ? new Date(statusData.transaction_time)
+                  : undefined,
+              raw: statusData,
+            });
+          }
+        }
+      } catch (error) {
+        logger.warn(
+          { err: error, saleId: sale.id },
+          "Gagal sinkronisasi status Midtrans POS",
+        );
+      }
+    }
+
+    const refreshed = await load();
+    if (refreshed) {
+      sale = refreshed;
+      payment = refreshed.payments[0];
+    }
+  }
+
+  return {
+    saleId: sale.id,
+    receiptNo: sale.receiptNo,
+    saleStatus: sale.status,
+    total: sale.total.toString(),
+    paidTotal: sale.paidTotal.toString(),
+    changeTotal: sale.changeTotal.toString(),
+    paymentStatus: payment?.status ?? null,
+    qrUrl: payment?.qrUrl ?? null,
+    expiresAt: payment?.expiresAt ?? null,
+    providerOrderId: payment?.providerOrderId ?? null,
+    providerPaymentId: payment?.providerPaymentId ?? null,
+  };
+}
+
 export async function listSales(params: {
   merchantId: string;
   allowedOutletIds: string[] | null;
@@ -846,6 +1565,61 @@ export async function getSale(params: {
     });
   }
   return mapSale(sale);
+}
+
+export async function getReceipt(params: {
+  saleId: string;
+  memberships: MembershipContext[];
+}) {
+  const sale = await db.sale.findUnique({
+    where: { id: params.saleId },
+    include: saleInclude,
+  });
+  if (!sale) {
+    throw new AppError("NOT_FOUND", "Penjualan tidak ditemukan", {
+      httpStatus: 404,
+    });
+  }
+  const merchantMemberships = params.memberships.filter(
+    (membership) => membership.merchantId === sale.merchantId,
+  );
+  if (merchantMemberships.length === 0) {
+    throw new AppError("FORBIDDEN", "Tidak ada akses ke penjualan ini", {
+      httpStatus: 403,
+    });
+  }
+  const allowedOutletIds = getAccessibleOutletIds(
+    params.memberships,
+    sale.merchantId,
+  );
+  if (allowedOutletIds !== null && !allowedOutletIds.includes(sale.outletId)) {
+    throw new AppError("FORBIDDEN", "Tidak ada akses ke outlet ini", {
+      httpStatus: 403,
+    });
+  }
+
+  const [merchant, outlet] = await Promise.all([
+    db.merchant.findUnique({
+      where: { id: sale.merchantId },
+      select: {
+        name: true,
+        address: true,
+        phone: true,
+        timezone: true,
+        receiptFooter: true,
+      },
+    }),
+    db.outlet.findUnique({
+      where: { id: sale.outletId },
+      select: { name: true, code: true, address: true, phone: true },
+    }),
+  ]);
+
+  return {
+    sale: mapSale(sale),
+    merchant,
+    outlet,
+  };
 }
 
 async function findOpenShiftForOutlet(tx: TransactionClient, outletId: string) {
@@ -1049,6 +1823,11 @@ export async function refundSale(params: {
     }
     if (sale.status === "REFUNDED") {
       throw new AppError("CONFLICT", "Penjualan sudah direfund penuh", {
+        httpStatus: 409,
+      });
+    }
+    if (sale.status === "PENDING_PAYMENT") {
+      throw new AppError("CONFLICT", "Penjualan belum dibayar", {
         httpStatus: 409,
       });
     }

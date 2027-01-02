@@ -15,6 +15,51 @@ function snapBaseUrl(): string {
     : "https://app.sandbox.midtrans.com";
 }
 
+function coreBaseUrl(): string {
+  return process.env.MIDTRANS_IS_PRODUCTION === "true"
+    ? "https://api.midtrans.com"
+    : "https://api.sandbox.midtrans.com";
+}
+
+export async function getMidtransTransactionStatus(orderId: string) {
+  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  if (!serverKey) {
+    throw new Error("MIDTRANS_SERVER_KEY belum diatur");
+  }
+  const response = await fetch(
+    `${coreBaseUrl()}/v2/${encodeURIComponent(orderId)}/status`,
+    {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`,
+      },
+    },
+  );
+  const text = await response.text();
+  if (!response.ok) {
+    let detail = text.slice(0, 300);
+    try {
+      const parsed = JSON.parse(text) as { status_message?: string };
+      if (parsed.status_message) detail = parsed.status_message;
+    } catch {
+      // Keep raw snippet.
+    }
+    throw new Error(
+      `Gagal cek status Midtrans (${response.status}): ${detail}`,
+    );
+  }
+  return JSON.parse(text) as {
+    transaction_status?: string;
+    transaction_id?: string;
+    order_id?: string;
+    gross_amount?: string;
+    transaction_time?: string;
+    settlement_time?: string;
+    status_code?: string;
+    status_message?: string;
+  };
+}
+
 type MidtransWebhookPayload = {
   order_id?: string;
   status_code?: string;
@@ -44,11 +89,13 @@ export function mapMidtransStatus(
   status: string,
 ):
   | "payment.paid"
+  | "payment.pending"
   | "payment.failed"
   | "payment.expired"
   | "payment.refunded"
   | null {
   if (status === "capture" || status === "settlement") return "payment.paid";
+  if (status === "pending") return "payment.pending";
   if (status === "deny" || status === "cancel" || status === "failure") {
     return "payment.failed";
   }

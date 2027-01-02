@@ -4,10 +4,12 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { DataTable } from "~/components/app/data-table";
 import { FormField } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
 import { StatusBadge } from "~/components/app/status-badge";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -32,10 +34,24 @@ export default function StaffPage() {
   const [roleId, setRoleId] = useState("");
   const [outletId, setOutletId] = useState("");
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [roleForm, setRoleForm] = useState<{
+    roleId: string | null;
+    code: string;
+    name: string;
+    permissions: string[];
+  }>({ roleId: null, code: "", name: "", permissions: [] });
+  const [deleteRoleId, setDeleteRoleId] = useState<string | null>(null);
+
+  const canManageRoles = can("role.manage");
 
   const roles = api.staff.listRoles.useQuery(
     { merchantId: merchantId ?? "" },
     { enabled: Boolean(merchantId) && canManage },
+  );
+  const permissionCatalog = api.staff.permissionsCatalog.useQuery(
+    { merchantId: merchantId ?? "" },
+    { enabled: Boolean(merchantId) && canManageRoles },
   );
   const members = api.staff.listMembers.useQuery(
     { merchantId: merchantId ?? "" },
@@ -88,6 +104,41 @@ export default function StaffPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const createRole = api.staff.createRole.useMutation({
+    onSuccess: async () => {
+      toast.success("Role berhasil dibuat");
+      setRoleDialogOpen(false);
+      await utils.staff.listRoles.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const updateCustomRole = api.staff.updateRole.useMutation({
+    onSuccess: async () => {
+      toast.success("Role berhasil diperbarui");
+      setRoleDialogOpen(false);
+      await utils.staff.listRoles.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const deleteRole = api.staff.deleteRole.useMutation({
+    onSuccess: async () => {
+      toast.success("Role dihapus");
+      setDeleteRoleId(null);
+      await utils.staff.listRoles.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const groupedPermissions = (permissionCatalog.data ?? []).reduce<
+    Record<string, string[]>
+  >((groups, permission) => {
+    const group = permission.code.split(".")[0] ?? "lainnya";
+    groups[group] = [...(groups[group] ?? []), permission.code];
+    return groups;
+  }, {});
+
   if (!merchantId) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -133,6 +184,11 @@ export default function StaffPage() {
           <TabsTrigger value="invitations">
             Undangan ({invitations.data?.length ?? 0})
           </TabsTrigger>
+          {canManageRoles && (
+            <TabsTrigger value="roles">
+              Role ({roles.data?.length ?? 0})
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="members">
@@ -267,7 +323,223 @@ export default function StaffPage() {
             ]}
           />
         </TabsContent>
+
+        {canManageRoles && (
+          <TabsContent value="roles" className="space-y-4">
+            <div className="flex justify-end">
+              <Button
+                onClick={() => {
+                  setRoleForm({
+                    roleId: null,
+                    code: "",
+                    name: "",
+                    permissions: [],
+                  });
+                  setRoleDialogOpen(true);
+                }}
+              >
+                <Plus className="size-4" />
+                Tambah Role
+              </Button>
+            </div>
+            <DataTable
+              loading={roles.isLoading}
+              rows={roles.data}
+              rowKey={(role) => role.id}
+              empty="Belum ada role."
+              columns={[
+                {
+                  key: "name",
+                  header: "Role",
+                  cell: (role) => (
+                    <div>
+                      <p className="font-medium">{role.name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {role.code}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "type",
+                  header: "Tipe",
+                  cell: (role) =>
+                    role.isSystem ? (
+                      <Badge variant="secondary">Sistem</Badge>
+                    ) : (
+                      <Badge variant="info">Kustom</Badge>
+                    ),
+                },
+                {
+                  key: "permissions",
+                  header: "Permission",
+                  cell: (role) => `${role.permissions.length} permission`,
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  cell: (role) =>
+                    !role.isSystem ? (
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setRoleForm({
+                              roleId: role.id,
+                              code: role.code,
+                              name: role.name,
+                              permissions: role.permissions,
+                            });
+                            setRoleDialogOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => setDeleteRoleId(role.id)}
+                        >
+                          Hapus
+                        </Button>
+                      </div>
+                    ) : null,
+                },
+              ]}
+            />
+          </TabsContent>
+        )}
       </Tabs>
+
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {roleForm.roleId ? "Edit Role" : "Tambah Role"}
+            </DialogTitle>
+            <DialogDescription>
+              Role kustom tersedia untuk plan Pro. Pilih permission yang
+              diberikan.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (roleForm.roleId) {
+                updateCustomRole.mutate({
+                  merchantId,
+                  roleId: roleForm.roleId,
+                  name: roleForm.name,
+                  permissions: roleForm.permissions,
+                });
+              } else {
+                createRole.mutate({
+                  merchantId,
+                  code: roleForm.code,
+                  name: roleForm.name,
+                  permissions: roleForm.permissions,
+                });
+              }
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Nama role" htmlFor="role-name">
+                <Input
+                  id="role-name"
+                  value={roleForm.name}
+                  onChange={(event) =>
+                    setRoleForm((f) => ({ ...f, name: event.target.value }))
+                  }
+                  required
+                />
+              </FormField>
+              <FormField label="Kode role" htmlFor="role-code">
+                <Input
+                  id="role-code"
+                  value={roleForm.code}
+                  disabled={Boolean(roleForm.roleId)}
+                  placeholder="SUPERVISOR"
+                  onChange={(event) =>
+                    setRoleForm((f) => ({
+                      ...f,
+                      code: event.target.value.toUpperCase(),
+                    }))
+                  }
+                  required
+                />
+              </FormField>
+            </div>
+            <div className="space-y-3">
+              <p className="text-sm font-medium">Permission</p>
+              {Object.entries(groupedPermissions).map(([group, codes]) => (
+                <div key={group} className="rounded-lg border p-3">
+                  <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    {group}
+                  </p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {codes.map((code) => (
+                      <label
+                        key={code}
+                        className="flex items-center gap-2 text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={roleForm.permissions.includes(code)}
+                          onChange={(event) =>
+                            setRoleForm((f) => ({
+                              ...f,
+                              permissions: event.target.checked
+                                ? [...f.permissions, code]
+                                : f.permissions.filter((p) => p !== code),
+                            }))
+                          }
+                        />
+                        {code}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRoleDialogOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  createRole.isPending ||
+                  updateCustomRole.isPending ||
+                  roleForm.permissions.length === 0
+                }
+              >
+                Simpan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteRoleId)}
+        onOpenChange={(open) => !open && setDeleteRoleId(null)}
+        title="Hapus role?"
+        description="Role yang masih dipakai member tidak dapat dihapus."
+        confirmLabel="Hapus"
+        onConfirm={() => {
+          if (deleteRoleId) {
+            deleteRole.mutate({ merchantId, roleId: deleteRoleId });
+          }
+        }}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import QRCode from "react-qr-code";
+import { toast } from "sonner";
 
 import { PageHeader } from "~/components/app/page-header";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -15,6 +17,116 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { authClient, useSession } from "~/server/auth/auth-client";
+import { api } from "~/trpc/react";
+
+function describeDevice(userAgent: string | null) {
+  if (!userAgent) return "Perangkat tidak dikenal";
+  const ua = userAgent.toLowerCase();
+  const browser = ua.includes("edg")
+    ? "Edge"
+    : ua.includes("chrome")
+      ? "Chrome"
+      : ua.includes("firefox")
+        ? "Firefox"
+        : ua.includes("safari")
+          ? "Safari"
+          : "Browser";
+  const os = ua.includes("windows")
+    ? "Windows"
+    : ua.includes("mac")
+      ? "macOS"
+      : ua.includes("android")
+        ? "Android"
+        : ua.includes("iphone") || ua.includes("ipad")
+          ? "iOS"
+          : ua.includes("linux")
+            ? "Linux"
+            : "Perangkat";
+  return `${browser} · ${os}`;
+}
+
+function SessionsCard() {
+  const utils = api.useUtils();
+  const sessions = api.auth.sessions.useQuery();
+  const revoke = api.auth.revokeSession.useMutation({
+    onSuccess: async () => {
+      toast.success("Sesi berhasil dicabut");
+      await utils.auth.sessions.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const revokeOthers = api.auth.revokeOtherSessions.useMutation({
+    onSuccess: async (data) => {
+      toast.success(`${data.revoked} sesi lain dicabut`);
+      await utils.auth.sessions.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const otherCount =
+    sessions.data?.filter((session) => !session.isCurrent).length ?? 0;
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle>Perangkat & Sesi</CardTitle>
+          <CardDescription>
+            Daftar sesi aktif akun Anda. Cabut sesi yang tidak dikenal.
+          </CardDescription>
+        </div>
+        {otherCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={revokeOthers.isPending}
+            onClick={() => revokeOthers.mutate()}
+          >
+            Cabut semua sesi lain
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {sessions.isLoading ? (
+          <p className="text-sm text-muted-foreground">Memuat sesi...</p>
+        ) : sessions.data?.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Tidak ada sesi aktif.</p>
+        ) : (
+          sessions.data?.map((session) => (
+            <div
+              key={session.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"
+            >
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <p className="font-medium">
+                    {describeDevice(session.userAgent)}
+                  </p>
+                  {session.isCurrent && <Badge>Perangkat ini</Badge>}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  IP {session.ipAddress ?? "-"} · terakhir aktif{" "}
+                  {new Date(session.updatedAt).toLocaleString("id-ID")}
+                </p>
+              </div>
+              {!session.isCurrent && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate({ sessionId: session.id })}
+                >
+                  Cabut
+                </Button>
+              )}
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 type SetupState = {
   totpURI: string;
@@ -223,6 +335,8 @@ export default function SecurityPage() {
           )}
         </CardContent>
       </Card>
+
+      <SessionsCard />
     </div>
   );
 }

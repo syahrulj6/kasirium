@@ -4,7 +4,11 @@ import { db } from "~/server/db";
 import { AppError } from "~/server/errors";
 
 const D = Prisma.Decimal;
-const EXCLUDED_STATUSES: Array<"VOID" | "REFUNDED"> = ["VOID", "REFUNDED"];
+const EXCLUDED_STATUSES: Array<"VOID" | "REFUNDED" | "PENDING_PAYMENT"> = [
+  "VOID",
+  "REFUNDED",
+  "PENDING_PAYMENT",
+];
 
 type RangeInput = { outletId?: string; dateFrom?: string; dateTo?: string };
 
@@ -233,6 +237,7 @@ export async function exportReportCsv(params: {
         merchantId,
         ...(outletFilter ? { outletId: outletFilter } : {}),
         ...(dateWhere ? { soldAt: dateWhere } : {}),
+        status: { notIn: EXCLUDED_STATUSES },
       },
       include: {
         outlet: { select: { name: true } },

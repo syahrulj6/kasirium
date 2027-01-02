@@ -9,16 +9,20 @@ import {
   getAccessibleOutletIds,
 } from "~/server/auth/authorize";
 import {
+  addCashMovementSchema,
   closeShiftSchema,
   currentShiftSchema,
   getShiftSchema,
+  listCashMovementsSchema,
   listShiftsSchema,
   openShiftSchema,
 } from "~/modules/shift/schemas";
 import {
+  addCashMovement,
   closeShift,
   getCurrentShift,
   getShift,
+  listCashMovements,
   listShifts,
   openShift,
 } from "~/modules/shift/service";
@@ -46,6 +50,44 @@ export const shiftRouter = createTRPCRouter({
       outletId: input.outletId,
     }),
   ),
+
+  cashMovement: permissionProcedure("shift.open")
+    .input(addCashMovementSchema)
+    .mutation(({ ctx, input }) => {
+      const canManageOthers = findMembershipsForScope(
+        ctx.memberships,
+        input,
+      ).some((membership) => membership.permissions.includes("shift.view_all"));
+      return addCashMovement({
+        merchantId: input.merchantId,
+        shiftId: input.shiftId,
+        type: input.type,
+        amount: input.amount,
+        reason: input.reason,
+        notes: input.notes,
+        userId: ctx.user.id,
+        canManageOthers,
+        headers: ctx.headers,
+      });
+    }),
+
+  cashMovements: scopedProcedure
+    .input(listCashMovementsSchema)
+    .query(({ ctx, input }) => {
+      const canViewAll = findMembershipsForScope(ctx.memberships, input).some(
+        (membership) => membership.permissions.includes("shift.view_all"),
+      );
+      return listCashMovements({
+        merchantId: input.merchantId,
+        allowedOutletIds: getAccessibleOutletIds(
+          ctx.memberships,
+          input.merchantId,
+        ),
+        canViewAll,
+        userId: ctx.user.id,
+        input,
+      });
+    }),
 
   close: permissionProcedure("shift.close")
     .input(closeShiftSchema)

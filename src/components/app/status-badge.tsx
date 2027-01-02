@@ -24,6 +24,7 @@ const STATUS_MAP: Record<
   OPEN: { label: "Terbuka", variant: "info" },
   PENDING: { label: "Menunggu", variant: "warning" },
   PARTIAL: { label: "Sebagian", variant: "warning" },
+  PENDING_PAYMENT: { label: "Menunggu Pembayaran", variant: "warning" },
   PARTIALLY_REFUNDED: { label: "Refund Sebagian", variant: "warning" },
   UNPAID: { label: "Belum Bayar", variant: "warning" },
   CLOSED: { label: "Ditutup", variant: "secondary" },

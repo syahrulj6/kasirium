@@ -28,4 +28,25 @@ export const removeMemberSchema = permissionScopeSchema.extend({
   memberId: z.uuid(),
 });
 
+export const createRoleSchema = permissionScopeSchema.extend({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Kode role minimal 2 karakter")
+    .max(50)
+    .regex(/^[A-Za-z0-9_]+$/, "Kode role hanya huruf, angka, dan _"),
+  name: z.string().trim().min(2, "Nama role minimal 2 karakter").max(100),
+  permissions: z.array(z.string()).min(1, "Pilih minimal satu permission"),
+});
+
+export const updateRoleSchema = permissionScopeSchema.extend({
+  roleId: z.uuid(),
+  name: z.string().trim().min(2).max(100).optional(),
+  permissions: z.array(z.string()).min(1).optional(),
+});
+
+export const deleteRoleSchema = permissionScopeSchema.extend({
+  roleId: z.uuid(),
+});
+
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;

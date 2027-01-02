@@ -57,12 +57,27 @@ export const previewSaleSchema = outletScopeSchema.extend({
   taxId: z.uuid().optional(),
 });
 
+export const midtransQrisSaleSchema = previewSaleSchema.extend({
+  customerId: z.uuid().optional(),
+  notes: z.string().trim().max(500).optional(),
+  idempotencyKey: z.string().trim().min(8).max(100).optional(),
+});
+
+export const cancelMidtransSaleSchema = outletScopeSchema.extend({
+  saleId: z.uuid(),
+});
+
+export const paymentStatusSchema = permissionScopeSchema.extend({
+  saleId: z.uuid(),
+});
+
 export const listSalesSchema = permissionScopeSchema.extend({
   status: z
     .enum([
       "UNPAID",
       "PARTIAL",
       "PAID",
+      "PENDING_PAYMENT",
       "VOID",
       "REFUNDED",
       "PARTIALLY_REFUNDED",
@@ -77,6 +92,10 @@ export const listSalesSchema = permissionScopeSchema.extend({
 });
 
 export const getSaleSchema = permissionScopeSchema.extend({
+  saleId: z.uuid(),
+});
+
+export const getReceiptSchema = z.object({
   saleId: z.uuid(),
 });
 
@@ -102,5 +121,6 @@ export const refundSaleSchema = outletScopeSchema.extend({
 
 export type CreateSaleInput = z.infer<typeof createSaleSchema>;
 export type PreviewSaleInput = z.infer<typeof previewSaleSchema>;
+export type MidtransQrisSaleInput = z.infer<typeof midtransQrisSaleSchema>;
 export type ListSalesInput = z.infer<typeof listSalesSchema>;
 export type RefundSaleInput = z.infer<typeof refundSaleSchema>;

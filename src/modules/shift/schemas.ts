@@ -33,3 +33,20 @@ export const getShiftSchema = permissionScopeSchema.extend({
 export const currentShiftSchema = permissionScopeSchema.extend({
   outletId: z.uuid().optional(),
 });
+
+export const addCashMovementSchema = permissionScopeSchema.extend({
+  shiftId: z.uuid(),
+  type: z.enum(["CASH_IN", "CASH_OUT"]),
+  amount: moneySchema.refine(
+    (value) => Number(value) > 0,
+    "Nominal harus lebih dari 0",
+  ),
+  reason: z.string().trim().min(3, "Alasan minimal 3 karakter").max(255),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const listCashMovementsSchema = permissionScopeSchema.extend({
+  shiftId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+});

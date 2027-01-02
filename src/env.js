@@ -38,6 +38,7 @@ export const env = createEnv({
     MIDTRANS_SERVER_KEY: optionalString,
     MIDTRANS_CLIENT_KEY: optionalString,
     MIDTRANS_IS_PRODUCTION: z.stringbool().default(false),
+    GATEWAY_ENCRYPTION_KEY: optionalString,
   },
   client: {
     NEXT_PUBLIC_BASE_URL: z.url(),
@@ -71,6 +72,7 @@ export const env = createEnv({
     MIDTRANS_SERVER_KEY: process.env.MIDTRANS_SERVER_KEY,
     MIDTRANS_CLIENT_KEY: process.env.MIDTRANS_CLIENT_KEY,
     MIDTRANS_IS_PRODUCTION: process.env.MIDTRANS_IS_PRODUCTION,
+    GATEWAY_ENCRYPTION_KEY: process.env.GATEWAY_ENCRYPTION_KEY,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
     NEXT_PUBLIC_GA_ID: process.env.NEXT_PUBLIC_GA_ID,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,

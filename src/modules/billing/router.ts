@@ -13,14 +13,17 @@ import {
   adminListPaymentsSchema,
   adminRejectPaymentSchema,
   adminVerifyPaymentSchema,
+  cancelPendingPaymentSchema,
   createCheckoutSchema,
   createInvoiceSchema,
   listInvoicesSchema,
   submitManualPaymentSchema,
+  syncPaymentSchema,
   uploadProofSchema,
 } from "~/modules/billing/schemas";
 import {
   adminChangePlan,
+  cancelPendingPayment,
   createInvoice,
   createMidtransCheckout,
   getSubscriptionOverview,
@@ -30,6 +33,7 @@ import {
   listPlans,
   rejectPayment,
   submitManualPayment,
+  syncMidtransPayment,
   uploadBillingProof,
   verifyPayment,
 } from "~/modules/billing/service";
@@ -75,6 +79,27 @@ export const billingRouter = createTRPCRouter({
         invoiceId: input.invoiceId,
         userId: ctx.user.id,
         headers: ctx.headers,
+      }),
+    ),
+
+  cancelPendingPayment: merchantProcedure("billing.manage")
+    .input(cancelPendingPaymentSchema)
+    .mutation(({ ctx, input }) =>
+      cancelPendingPayment({
+        merchantId: input.merchantId,
+        paymentId: input.paymentId,
+        userId: ctx.user.id,
+        headers: ctx.headers,
+      }),
+    ),
+
+  syncPayment: merchantProcedure("billing.manage")
+    .input(syncPaymentSchema)
+    .mutation(({ ctx, input }) =>
+      syncMidtransPayment({
+        merchantId: input.merchantId,
+        invoiceId: input.invoiceId,
+        userId: ctx.user.id,
       }),
     ),
 

@@ -11,6 +11,22 @@ const config = {
         protocol: "https",
         hostname: "res.cloudinary.com",
       },
+      {
+        protocol: "https",
+        hostname: "api.sandbox.midtrans.com",
+      },
+      {
+        protocol: "https",
+        hostname: "api.midtrans.com",
+      },
+      {
+        protocol: "https",
+        hostname: "app.sandbox.midtrans.com",
+      },
+      {
+        protocol: "https",
+        hostname: "app.midtrans.com",
+      },
     ],
   },
   serverExternalPackages: ["pino", "pino-pretty", "pg", "cloudinary"],

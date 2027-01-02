@@ -38,6 +38,7 @@ enum SaleStatus {
   UNPAID
   PARTIAL
   PAID
+  PENDING_PAYMENT
   VOID
   REFUNDED
   PARTIALLY_REFUNDED
@@ -342,6 +343,7 @@ model Merchant {
   purchases       Purchase[]
   stockTransfers  StockTransfer[]
   stockOpnames    StockOpname[]
+  paymentGateways MerchantPaymentGateway[]
   stockBalances   StockBalance[]
   stockMovements  StockMovement[]
   cashMovements   CashMovement[]
@@ -806,6 +808,12 @@ model Payment {
   status          PaymentStatus    @default(COMPLETED)
   paidAt          DateTime         @default(now()) @map("paid_at")
   idempotencyKey  String?          @map("idempotency_key")
+  provider        String?
+  providerOrderId String?          @map("provider_order_id")
+  providerPaymentId String?        @map("provider_payment_id")
+  qrUrl           String?          @map("qr_url")
+  expiresAt       DateTime?        @map("expires_at")
+  gatewayPayload  Json?            @map("gateway_payload")
   createdAt       DateTime         @default(now()) @map("created_at")
 
   merchant      Merchant      @relation(fields: [merchantId], references: [id])
@@ -815,6 +823,7 @@ model Payment {
   paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
 
   @@unique([outletId, idempotencyKey])
+  @@unique([provider, providerOrderId])
   @@index([outletId, paidAt])
   @@index([saleId])
   @@map("t_payment")
@@ -1348,4 +1357,35 @@ model BillingWebhookEvent {
   @@unique([provider, providerEventId])
   @@index([provider, processedAt])
   @@map("t_billing_webhook_event")
+}
+
+model MerchantPaymentGateway {
+  id                 String   @id @default(uuid())
+  merchantId         String   @map("merchant_id")
+  provider           String   @default("MIDTRANS")
+  isProduction       Boolean  @default(false) @map("is_production")
+  serverKeyEncrypted String   @map("server_key_encrypted")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+
+  @@unique([merchantId, provider])
+  @@map("m_payment_gateway_config")
+}
+
+model PaymentWebhookEvent {
+  id              String    @id @default(uuid())
+  provider        String
+  providerEventId String    @map("provider_event_id")
+  eventType       String    @map("event_type")
+  payload         Json
+  processedAt     DateTime? @map("processed_at")
+  error           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([provider, providerEventId])
+  @@index([provider, processedAt])
+  @@map("t_payment_webhook_event")
 }

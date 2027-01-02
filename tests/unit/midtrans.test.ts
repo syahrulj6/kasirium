@@ -89,7 +89,7 @@ describe("midtrans provider", () => {
     expect(mapMidtransStatus("deny")).toBe("payment.failed");
     expect(mapMidtransStatus("expire")).toBe("payment.expired");
     expect(mapMidtransStatus("refund")).toBe("payment.refunded");
-    expect(mapMidtransStatus("pending")).toBeNull();
+    expect(mapMidtransStatus("pending")).toBe("payment.pending");
   });
 
   it("creates a Snap checkout via Basic auth", async () => {

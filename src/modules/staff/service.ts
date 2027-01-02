@@ -7,8 +7,13 @@ import { AppError } from "~/server/errors";
 import { recordActivity, recordAudit } from "~/server/audit";
 import { sendMail } from "~/server/email/mailer";
 import { logger } from "~/server/logger";
-import { assertLimit, assertWritable } from "~/modules/billing/entitlement";
+import {
+  assertFeature,
+  assertLimit,
+  assertWritable,
+} from "~/modules/billing/entitlement";
 import { createNotification } from "~/modules/notification/service";
+import { isPermissionCode, PERMISSION_CODES } from "~/server/auth/permissions";
 import type { InviteMemberInput } from "~/modules/staff/schemas";
 
 function hashToken(token: string): string {
@@ -20,15 +25,256 @@ export async function listRoles(params: { merchantId: string }) {
     where: {
       OR: [{ merchantId: null }, { merchantId: params.merchantId }],
     },
+    include: {
+      rolePermissions: {
+        include: { permission: { select: { code: true } } },
+      },
+    },
     orderBy: [{ isSystem: "desc" }, { name: "asc" }],
   });
 
   return roles.map((role) => ({
     id: role.id,
+    merchantId: role.merchantId,
     code: role.code,
     name: role.name,
     isSystem: role.isSystem,
+    permissions: role.rolePermissions.map((rp) => rp.permission.code),
   }));
+}
+
+export function listPermissionCatalog() {
+  return PERMISSION_CODES.map((code) => ({ code }));
+}
+
+function assertPermissionCodes(codes: string[]): string[] {
+  const invalid = codes.filter((code) => !isPermissionCode(code));
+  if (invalid.length > 0) {
+    throw new AppError(
+      "BAD_REQUEST",
+      `Permission tidak valid: ${invalid.join(", ")}`,
+    );
+  }
+  return [...new Set(codes)];
+}
+
+export async function createCustomRole(params: {
+  merchantId: string;
+  callerRoleCode: string;
+  userId: string;
+  headers: Headers;
+  input: { code: string; name: string; permissions: string[] };
+}) {
+  const { merchantId, callerRoleCode, userId, headers, input } = params;
+  if (callerRoleCode !== "OWNER") {
+    throw new AppError("FORBIDDEN", "Hanya Owner yang dapat mengelola role", {
+      httpStatus: 403,
+    });
+  }
+  await assertWritable(merchantId);
+  await assertFeature(
+    merchantId,
+    "custom_role",
+    "Role kustom memerlukan plan Pro",
+  );
+  const permissions = assertPermissionCodes(input.permissions);
+  const code = input.code.trim().toUpperCase();
+
+  return withTransaction(async (tx) => {
+    const duplicate = await tx.role.findUnique({
+      where: { merchantId_code: { merchantId, code } },
+      select: { id: true },
+    });
+    if (duplicate) {
+      throw new AppError("CONFLICT", "Kode role sudah digunakan", {
+        httpStatus: 409,
+      });
+    }
+
+    const permissionRows = await tx.permission.findMany({
+      where: { code: { in: permissions } },
+      select: { id: true, code: true },
+    });
+    if (permissionRows.length !== permissions.length) {
+      throw new AppError("BAD_REQUEST", "Permission tidak ditemukan");
+    }
+
+    const role = await tx.role.create({
+      data: {
+        merchantId,
+        code,
+        name: input.name,
+        isSystem: false,
+        rolePermissions: {
+          create: permissionRows.map((permission) => ({
+            permissionId: permission.id,
+          })),
+        },
+      },
+    });
+
+    await recordAudit(tx, {
+      merchantId,
+      actorUserId: userId,
+      action: "role.created",
+      entityType: "Role",
+      entityId: role.id,
+      afterData: { code, name: input.name, permissions },
+      headers,
+    });
+
+    return { id: role.id };
+  });
+}
+
+export async function updateCustomRole(params: {
+  merchantId: string;
+  callerRoleCode: string;
+  userId: string;
+  headers: Headers;
+  input: { roleId: string; name?: string; permissions?: string[] };
+}) {
+  const { merchantId, callerRoleCode, userId, headers, input } = params;
+  if (callerRoleCode !== "OWNER") {
+    throw new AppError("FORBIDDEN", "Hanya Owner yang dapat mengelola role", {
+      httpStatus: 403,
+    });
+  }
+  await assertWritable(merchantId);
+  await assertFeature(
+    merchantId,
+    "custom_role",
+    "Role kustom memerlukan plan Pro",
+  );
+  const permissions = input.permissions
+    ? assertPermissionCodes(input.permissions)
+    : undefined;
+
+  return withTransaction(async (tx) => {
+    const existing = await tx.role.findFirst({
+      where: { id: input.roleId },
+      include: {
+        rolePermissions: {
+          include: { permission: { select: { code: true } } },
+        },
+      },
+    });
+    if (
+      !existing ||
+      (existing.merchantId && existing.merchantId !== merchantId)
+    ) {
+      throw new AppError("NOT_FOUND", "Role tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (existing.isSystem) {
+      throw new AppError("BAD_REQUEST", "Role sistem tidak dapat diubah");
+    }
+
+    let permissionRows: Array<{ id: string }> | undefined;
+    if (permissions) {
+      permissionRows = await tx.permission.findMany({
+        where: { code: { in: permissions } },
+        select: { id: true },
+      });
+      if (permissionRows.length !== permissions.length) {
+        throw new AppError("BAD_REQUEST", "Permission tidak ditemukan");
+      }
+    }
+
+    if (input.name !== undefined) {
+      await tx.role.update({
+        where: { id: existing.id },
+        data: { name: input.name },
+      });
+    }
+
+    if (permissionRows) {
+      await tx.rolePermission.deleteMany({ where: { roleId: existing.id } });
+      await tx.rolePermission.createMany({
+        data: permissionRows.map((permission) => ({
+          roleId: existing.id,
+          permissionId: permission.id,
+        })),
+      });
+    }
+
+    await recordAudit(tx, {
+      merchantId,
+      actorUserId: userId,
+      action: "role.updated",
+      entityType: "Role",
+      entityId: existing.id,
+      beforeData: {
+        name: existing.name,
+        permissions: existing.rolePermissions.map((rp) => rp.permission.code),
+      },
+      afterData: {
+        name: input.name ?? existing.name,
+        permissions:
+          permissions ??
+          existing.rolePermissions.map((rp) => rp.permission.code),
+      },
+      headers,
+    });
+
+    return { id: existing.id };
+  });
+}
+
+export async function deleteCustomRole(params: {
+  merchantId: string;
+  callerRoleCode: string;
+  userId: string;
+  headers: Headers;
+  roleId: string;
+}) {
+  const { merchantId, callerRoleCode, userId, headers, roleId } = params;
+  if (callerRoleCode !== "OWNER") {
+    throw new AppError("FORBIDDEN", "Hanya Owner yang dapat mengelola role", {
+      httpStatus: 403,
+    });
+  }
+  await assertWritable(merchantId);
+  await assertFeature(
+    merchantId,
+    "custom_role",
+    "Role kustom memerlukan plan Pro",
+  );
+
+  return withTransaction(async (tx) => {
+    const role = await tx.role.findFirst({
+      where: { id: roleId },
+      include: { _count: { select: { members: true } } },
+    });
+    if (!role || (role.merchantId && role.merchantId !== merchantId)) {
+      throw new AppError("NOT_FOUND", "Role tidak ditemukan", {
+        httpStatus: 404,
+      });
+    }
+    if (role.isSystem) {
+      throw new AppError("BAD_REQUEST", "Role sistem tidak dapat dihapus");
+    }
+    if (role._count.members > 0) {
+      throw new AppError(
+        "CONFLICT",
+        "Role masih digunakan oleh member. Pindahkan member sebelum menghapus.",
+        { httpStatus: 409 },
+      );
+    }
+
+    await tx.role.delete({ where: { id: role.id } });
+    await recordAudit(tx, {
+      merchantId,
+      actorUserId: userId,
+      action: "role.deleted",
+      entityType: "Role",
+      entityId: role.id,
+      beforeData: { code: role.code, name: role.name },
+      headers,
+    });
+    return { id: role.id };
+  });
 }
 
 export async function listMembers(params: { merchantId: string }) {

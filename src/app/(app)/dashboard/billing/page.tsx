@@ -118,6 +118,24 @@ export default function BillingPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const cancelPending = api.billing.cancelPendingPayment.useMutation({
+    onSuccess: async () => {
+      toast.success("Pembayaran pending dibatalkan");
+      await utils.billing.listInvoices.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const syncPayment = api.billing.syncPayment.useMutation({
+    onSuccess: async (data) => {
+      toast.success(`Status Midtrans: ${data.transactionStatus}`);
+      await utils.billing.listInvoices.invalidate();
+      await utils.billing.getSubscription.invalidate();
+      await utils.billing.getPlans.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
   if (!merchantId) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -442,7 +460,44 @@ export default function BillingPage() {
                       </Button>
                     </div>
                   ) : invoice.payments[0] ? (
-                    <StatusBadge status={invoice.payments[0].status} />
+                    <div className="flex flex-col items-end gap-1.5">
+                      <StatusBadge status={invoice.payments[0].status} />
+                      {invoice.payments[0].status === "PENDING" &&
+                        can("billing.manage") && (
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {invoice.payments[0].provider === "MIDTRANS" &&
+                              overview?.gateways.midtrans && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={syncPayment.isPending}
+                                  onClick={() =>
+                                    syncPayment.mutate({
+                                      merchantId,
+                                      invoiceId: invoice.id,
+                                    })
+                                  }
+                                >
+                                  Cek Status
+                                </Button>
+                              )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive"
+                              disabled={cancelPending.isPending}
+                              onClick={() =>
+                                cancelPending.mutate({
+                                  merchantId,
+                                  paymentId: invoice.payments[0]!.id,
+                                })
+                              }
+                            >
+                              Batalkan
+                            </Button>
+                          </div>
+                        )}
+                    </div>
                   ) : null,
               },
             ]}

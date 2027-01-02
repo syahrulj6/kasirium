@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   CreditCard,
@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { useDebounce } from "use-debounce";
 
 import { FormField, selectClassName } from "~/components/app/form-field";
+import { ProductThumb } from "~/components/app/product-thumb";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -34,6 +35,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { formatRupiah } from "~/lib/format";
 import { useActiveMerchant } from "~/modules/auth/use-active-merchant";
+import { QrisPaymentDialog } from "~/modules/sales/components/qris-payment-dialog";
 import { api } from "~/trpc/react";
 import { cn } from "~/lib/utils";
 
@@ -50,6 +52,7 @@ const emptyTender: TenderRow = {
 };
 
 type ReceiptState = {
+  saleId: string;
   receiptNo: string;
   total: string;
   paidTotal: string;
@@ -81,6 +84,14 @@ export default function PosPage() {
   const [tenders, setTenders] = useState<TenderRow[]>([{ ...emptyTender }]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
+  const [midtransQrisEnabled, setMidtransQrisEnabled] = useState(true);
+  const [qrSale, setQrSale] = useState<{
+    saleId: string;
+    receiptNo: string;
+    total: string;
+    qrUrl: string;
+    expiresAt: string;
+  } | null>(null);
 
   const merchant = api.merchant.get.useQuery(
     { merchantId: merchantId ?? "" },
@@ -116,6 +127,10 @@ export default function PosPage() {
     { merchantId: merchantId ?? "", outletId },
     { enabled: Boolean(merchantId && outletId) },
   );
+  const gatewayStatus = api.paymentGateway.status.useQuery(
+    { merchantId: merchantId ?? "" },
+    { enabled: Boolean(merchantId) },
+  );
 
   const cartItems = useMemo(
     () =>
@@ -142,6 +157,7 @@ export default function PosPage() {
   const createSale = api.sales.create.useMutation({
     onSuccess: async (sale) => {
       setReceipt({
+        saleId: sale.id,
         receiptNo: sale.receiptNo,
         total: sale.total,
         paidTotal: sale.paidTotal,
@@ -168,6 +184,75 @@ export default function PosPage() {
       toast.error(error.message);
     },
   });
+
+  const createMidtransQris = api.sales.createMidtransQris.useMutation({
+    onSuccess: async (data) => {
+      setQrSale({
+        saleId: data.saleId,
+        receiptNo: data.receiptNo,
+        total: data.total,
+        qrUrl: data.qrUrl,
+        expiresAt: new Date(data.expiresAt).toISOString(),
+      });
+      setCart({});
+      setDiscountValue("");
+      setCustomerId("");
+      setTenders([{ ...emptyTender }]);
+      setSubmitError(null);
+      await utils.sales.list.invalidate();
+      await utils.inventory.list.invalidate();
+      await utils.catalog.listProducts.invalidate();
+    },
+    onError: (error) => {
+      setSubmitError(error.message);
+      toast.error(error.message);
+    },
+  });
+
+  const handleQrisPaid = useCallback(
+    async (saleId: string) => {
+      try {
+        const sale = await utils.sales.get.fetch({
+          merchantId: merchantId ?? "",
+          saleId,
+        });
+        setReceipt({
+          saleId: sale.id,
+          receiptNo: sale.receiptNo,
+          total: sale.total,
+          paidTotal: sale.paidTotal,
+          changeTotal: sale.changeTotal,
+          status: sale.status,
+          items: sale.items.map((item) => ({
+            productName: item.productName,
+            qty: item.qty,
+            lineTotal: item.lineTotal,
+          })),
+        });
+        setQrSale(null);
+        toast.success(`Pembayaran ${sale.receiptNo} berhasil`);
+        await Promise.all([
+          utils.sales.list.invalidate(),
+          utils.inventory.list.invalidate(),
+          utils.catalog.listProducts.invalidate(),
+        ]);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Gagal memuat struk transaksi",
+        );
+        setQrSale(null);
+      }
+    },
+    [merchantId, utils],
+  );
+
+  const handleQrisClose = useCallback(() => {
+    setQrSale(null);
+    void utils.inventory.list.invalidate();
+    void utils.catalog.listProducts.invalidate();
+  }, [utils]);
 
   const productById = useMemo(
     () =>
@@ -283,6 +368,23 @@ export default function PosPage() {
     (row) => row.paymentMethodId || row.amount || row.tenderedAmount,
   );
 
+  const singleTender =
+    activeTenders.length === 1 ? activeTenders[0] : undefined;
+  const singleTenderMethod = singleTender
+    ? paymentMethodById.get(singleTender.paymentMethodId)
+    : undefined;
+  const qrisOnlineIntent = Boolean(
+    gatewayStatus.data?.configured &&
+    midtransQrisEnabled &&
+    singleTenderMethod?.code === "QRIS",
+  );
+  const useMidtransQris = Boolean(
+    qrisOnlineIntent &&
+    preview.data &&
+    singleTender &&
+    Number(singleTender.amount) === Number(preview.data.total),
+  );
+
   const validate = (): string | null => {
     if (cartItems.length === 0) return "Keranjang masih kosong.";
     if (shiftRequired && !hasShift) {
@@ -290,6 +392,9 @@ export default function PosPage() {
     }
     if (preview.error) {
       return `Gagal menghitung total: ${preview.error.message}`;
+    }
+    if (qrisOnlineIntent && (preview.isFetching || !preview.data)) {
+      return "Menunggu perhitungan total selesai...";
     }
     if (activeTenders.length === 0)
       return "Pilih minimal satu metode pembayaran.";
@@ -366,6 +471,19 @@ export default function PosPage() {
     const error = validate();
     if (error) {
       setSubmitError(error);
+      return;
+    }
+    if (useMidtransQris) {
+      createMidtransQris.mutate({
+        merchantId,
+        outletId,
+        customerId: customerId || undefined,
+        items: cartItems,
+        discount: discountValue
+          ? { type: discountType, value: discountValue }
+          : undefined,
+        idempotencyKey: crypto.randomUUID(),
+      });
       return;
     }
     createSale.mutate({
@@ -553,12 +671,21 @@ export default function PosPage() {
                             {qtyInCart}×
                           </Badge>
                         )}
-                        <span className="line-clamp-1 pr-8 text-sm font-medium">
-                          {product.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {product.sku}
-                        </span>
+                        <div className="flex items-start gap-2.5">
+                          <ProductThumb
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="size-12"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="line-clamp-2 pr-8 text-sm leading-tight font-medium">
+                              {product.name}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {product.sku}
+                            </span>
+                          </div>
+                        </div>
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold">
                             {formatRupiah(Number(product.price))}
@@ -636,6 +763,11 @@ export default function PosPage() {
                         className="space-y-1 rounded-lg border p-2"
                       >
                         <div className="flex items-center gap-2">
+                          <ProductThumb
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="size-10"
+                          />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">
                               {product.name}
@@ -822,6 +954,23 @@ export default function PosPage() {
 
                         {method && (
                           <div className="space-y-2">
+                            {method.code === "QRIS" &&
+                              gatewayStatus.data?.configured && (
+                                <label className="flex items-center gap-2 rounded-md border bg-muted/30 p-2 text-xs">
+                                  <input
+                                    type="checkbox"
+                                    checked={midtransQrisEnabled}
+                                    onChange={(event) => {
+                                      setSubmitError(null);
+                                      setMidtransQrisEnabled(
+                                        event.target.checked,
+                                      );
+                                    }}
+                                  />
+                                  Gunakan Midtrans QRIS (online) — QR otomatis
+                                  dibuat
+                                </label>
+                              )}
                             <div className="grid grid-cols-2 gap-2">
                               <FormField
                                 label={
@@ -1024,14 +1173,19 @@ export default function PosPage() {
                 className="w-full"
                 disabled={
                   createSale.isPending ||
+                  createMidtransQris.isPending ||
                   cartEntries.length === 0 ||
                   (shiftRequired && !hasShift)
                 }
                 onClick={handleCheckout}
               >
-                {createSale.isPending
-                  ? "Memproses..."
-                  : `Checkout ${formatRupiah(total)}`}
+                {createMidtransQris.isPending
+                  ? "Membuat QR..."
+                  : createSale.isPending
+                    ? "Memproses..."
+                    : useMidtransQris
+                      ? `Bayar QRIS ${formatRupiah(total)}`
+                      : `Checkout ${formatRupiah(total)}`}
               </Button>
               {!hasShift && shiftRequired && (
                 <p className="text-center text-xs text-muted-foreground">
@@ -1042,6 +1196,19 @@ export default function PosPage() {
           </Card>
         </div>
       </div>
+
+      <QrisPaymentDialog
+        open={Boolean(qrSale)}
+        merchantId={merchantId}
+        outletId={outletId}
+        saleId={qrSale?.saleId ?? null}
+        receiptNo={qrSale?.receiptNo ?? ""}
+        total={qrSale?.total ?? "0"}
+        qrUrl={qrSale?.qrUrl ?? null}
+        expiresAt={qrSale?.expiresAt ?? null}
+        onPaid={handleQrisPaid}
+        onClose={handleQrisClose}
+      />
 
       <Dialog
         open={Boolean(receipt)}
@@ -1093,6 +1260,15 @@ export default function PosPage() {
                 </div>
               </div>
               <DialogFooter>
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/receipt/${receipt.saleId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Cetak Struk
+                  </Link>
+                </Button>
                 <Button type="button" onClick={() => setReceipt(null)}>
                   Transaksi Baru
                 </Button>

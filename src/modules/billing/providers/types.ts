@@ -24,6 +24,7 @@ export interface BillingProvider {
     eventId: string;
     type:
       | "payment.paid"
+      | "payment.pending"
       | "payment.failed"
       | "payment.expired"
       | "payment.refunded";

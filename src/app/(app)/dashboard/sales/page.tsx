@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
@@ -145,6 +146,7 @@ export default function SalesPage() {
         >
           <option value="">Semua status</option>
           <option value="PAID">Lunas</option>
+          <option value="PENDING_PAYMENT">Menunggu Pembayaran</option>
           <option value="PARTIAL">Sebagian</option>
           <option value="UNPAID">Belum Bayar</option>
           <option value="VOID">Batal</option>
@@ -323,6 +325,15 @@ export default function SalesPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2 border-t pt-4">
+                  <Button asChild variant="outline">
+                    <Link
+                      href={`/receipt/${detail.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Cetak Struk
+                    </Link>
+                  </Button>
                   {can("sale.void") &&
                     detail.status !== "VOID" &&
                     detail.refunds.length === 0 && (
