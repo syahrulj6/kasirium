@@ -131,7 +131,7 @@ export default function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Omzet hari ini"
-              value={formatRupiah(Number(summary.data?.netRevenue ?? 0))}
+              value={formatRupiah(summary.data?.netRevenue ?? 0)}
               hint={
                 summary.data
                   ? `${summary.data.transactionCount} transaksi`
@@ -140,10 +140,8 @@ export default function DashboardPage() {
             />
             <StatCard
               label="Rata-rata transaksi"
-              value={formatRupiah(
-                Number(summary.data?.averageTransaction ?? 0),
-              )}
-              hint={`Refund ${formatRupiah(Number(summary.data?.refundTotal ?? 0))}`}
+              value={formatRupiah(summary.data?.averageTransaction ?? 0)}
+              hint={`Refund ${formatRupiah(summary.data?.refundTotal ?? 0)}`}
             />
             <StatCard
               label="Shift"
@@ -158,7 +156,7 @@ export default function DashboardPage() {
               }
               hint={
                 currentShift.data
-                  ? `Modal ${formatRupiah(Number(currentShift.data.openingCash))}`
+                  ? `Modal ${formatRupiah(currentShift.data.openingCash)}`
                   : "Buka shift di menu Shift"
               }
             />

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DataTable } from "~/components/app/data-table";
 import { FormField, selectClassName } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { StatCard } from "~/components/app/stat-card";
 import { StatusBadge } from "~/components/app/status-badge";
 import { Button } from "~/components/ui/button";
@@ -118,7 +119,7 @@ export default function DebtsPage() {
             className: "text-right",
             cell: (debt) => (
               <span className="tabular-nums">
-                {formatRupiah(Number(debt.originalAmount))}
+                {formatRupiah(debt.originalAmount)}
               </span>
             ),
           },
@@ -128,7 +129,7 @@ export default function DebtsPage() {
             className: "text-right",
             cell: (debt) => (
               <span className="font-medium tabular-nums">
-                {formatRupiah(Number(debt.remainingAmount))}
+                {formatRupiah(debt.remainingAmount)}
               </span>
             ),
           },
@@ -176,7 +177,7 @@ export default function DebtsPage() {
                 </DialogTitle>
                 <DialogDescription>
                   {selectedDebt.customerName} · sisa{" "}
-                  {formatRupiah(Number(selectedDebt.remainingAmount))}
+                  {formatRupiah(selectedDebt.remainingAmount)}
                 </DialogDescription>
               </DialogHeader>
               <form
@@ -194,15 +195,13 @@ export default function DebtsPage() {
                 }}
               >
                 <FormField label="Nominal" htmlFor="debt-amount">
-                  <Input
+                  <RupiahInput
                     id="debt-amount"
-                    type="number"
-                    min="0"
                     value={payment.amount}
-                    onChange={(event) =>
+                    onValueChange={(value) =>
                       setPayment((p) => ({
                         ...p,
-                        amount: event.target.value,
+                        amount: value,
                       }))
                     }
                     required

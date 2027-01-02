@@ -8,6 +8,7 @@ import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { DataTable } from "~/components/app/data-table";
 import { FormField, selectClassName } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { StatusBadge } from "~/components/app/status-badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -230,7 +231,7 @@ export default function PurchasesPage() {
                 className: "text-right",
                 cell: (purchase) => (
                   <span className="font-medium tabular-nums">
-                    {formatRupiah(Number(purchase.total))}
+                    {formatRupiah(purchase.total)}
                   </span>
                 ),
               },
@@ -320,7 +321,7 @@ export default function PurchasesPage() {
                 <SheetDescription>
                   {detail.outletName} ·{" "}
                   {detail.supplierName ?? "Tanpa supplier"} ·{" "}
-                  {formatRupiah(Number(detail.total))}
+                  {formatRupiah(detail.total)}
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-4 px-4 pb-6 text-sm">
@@ -358,8 +359,7 @@ export default function PurchasesPage() {
                             <p className="text-xs text-muted-foreground">
                               {item.productSku} · dipesan {item.qtyOrdered} ·
                               diterima {item.qtyReceived} · retur{" "}
-                              {item.qtyReturned} ·{" "}
-                              {formatRupiah(Number(item.unitCost))}
+                              {item.qtyReturned} · {formatRupiah(item.unitCost)}
                             </p>
                           </div>
                           {canReceive && (
@@ -720,18 +720,14 @@ export default function PurchasesPage() {
                     }
                     required
                   />
-                  <Input
-                    type="number"
-                    min="0"
+                  <RupiahInput
                     placeholder="Harga"
                     value={item.unitCost}
-                    onChange={(event) =>
+                    onValueChange={(value) =>
                       setPurchaseForm((f) => ({
                         ...f,
                         items: f.items.map((row, i) =>
-                          i === index
-                            ? { ...row, unitCost: event.target.value }
-                            : row,
+                          i === index ? { ...row, unitCost: value } : row,
                         ),
                       }))
                     }

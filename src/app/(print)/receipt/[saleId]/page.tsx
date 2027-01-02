@@ -95,9 +95,9 @@ export default function ReceiptPage() {
               <p>{item.productName}</p>
               <div className="flex justify-between">
                 <span>
-                  {item.qty} x {formatRupiah(Number(item.unitPrice))}
+                  {item.qty} x {formatRupiah(item.unitPrice)}
                 </span>
-                <span>{formatRupiah(Number(item.lineTotal))}</span>
+                <span>{formatRupiah(item.lineTotal)}</span>
               </div>
             </div>
           ))}
@@ -108,23 +108,23 @@ export default function ReceiptPage() {
         <div className="space-y-0.5">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>{formatRupiah(Number(sale.subtotal))}</span>
+            <span>{formatRupiah(sale.subtotal)}</span>
           </div>
           {Number(sale.discountTotal) > 0 && (
             <div className="flex justify-between">
               <span>Diskon</span>
-              <span>-{formatRupiah(Number(sale.discountTotal))}</span>
+              <span>-{formatRupiah(sale.discountTotal)}</span>
             </div>
           )}
           {Number(sale.taxTotal) > 0 && (
             <div className="flex justify-between">
               <span>Pajak</span>
-              <span>{formatRupiah(Number(sale.taxTotal))}</span>
+              <span>{formatRupiah(sale.taxTotal)}</span>
             </div>
           )}
           <div className="flex justify-between border-t border-black pt-1 text-xs font-bold">
             <span>TOTAL</span>
-            <span>{formatRupiah(Number(sale.total))}</span>
+            <span>{formatRupiah(sale.total)}</span>
           </div>
         </div>
 
@@ -138,18 +138,18 @@ export default function ReceiptPage() {
                   {payment.paymentMethodName}
                   {payment.direction === "REFUND" ? " (Refund)" : ""}
                 </span>
-                <span>{formatRupiah(Number(payment.amount))}</span>
+                <span>{formatRupiah(payment.amount)}</span>
               </div>
               {payment.tenderedAmount && Number(payment.tenderedAmount) > 0 && (
                 <div className="flex justify-between text-[10px]">
                   <span>Tunai diterima</span>
-                  <span>{formatRupiah(Number(payment.tenderedAmount))}</span>
+                  <span>{formatRupiah(payment.tenderedAmount)}</span>
                 </div>
               )}
               {Number(payment.changeAmount) > 0 && (
                 <div className="flex justify-between text-[10px]">
                   <span>Kembalian</span>
-                  <span>{formatRupiah(Number(payment.changeAmount))}</span>
+                  <span>{formatRupiah(payment.changeAmount)}</span>
                 </div>
               )}
             </div>
@@ -158,8 +158,7 @@ export default function ReceiptPage() {
             <div className="flex justify-between">
               <span>Piutang</span>
               <span>
-                {formatRupiah(Number(sale.debt.remainingAmount))} (
-                {sale.debt.status})
+                {formatRupiah(sale.debt.remainingAmount)} ({sale.debt.status})
               </span>
             </div>
           )}

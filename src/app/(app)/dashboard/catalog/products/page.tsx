@@ -9,6 +9,7 @@ import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { DataTable } from "~/components/app/data-table";
 import { FormField, selectClassName } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { StatusBadge } from "~/components/app/status-badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -258,11 +259,11 @@ export default function ProductsPage() {
             cell: (product) => (
               <div className="text-right">
                 <p className="font-medium tabular-nums">
-                  {formatRupiah(Number(product.price))}
+                  {formatRupiah(product.price)}
                 </p>
                 {product.costPrice && (
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    HPP {formatRupiah(Number(product.costPrice))}
+                    HPP {formatRupiah(product.costPrice)}
                   </p>
                 )}
               </div>
@@ -421,25 +422,21 @@ export default function ProductsPage() {
                 />
               </FormField>
               <FormField label="Harga jual" htmlFor="product-price">
-                <Input
+                <RupiahInput
                   id="product-price"
-                  type="number"
-                  min="0"
                   value={form.price}
-                  onChange={(event) =>
-                    setForm((f) => ({ ...f, price: event.target.value }))
+                  onValueChange={(value) =>
+                    setForm((f) => ({ ...f, price: value }))
                   }
                   required
                 />
               </FormField>
               <FormField label="Harga modal (HPP)" htmlFor="product-cost">
-                <Input
+                <RupiahInput
                   id="product-cost"
-                  type="number"
-                  min="0"
                   value={form.costPrice}
-                  onChange={(event) =>
-                    setForm((f) => ({ ...f, costPrice: event.target.value }))
+                  onValueChange={(value) =>
+                    setForm((f) => ({ ...f, costPrice: value }))
                   }
                 />
               </FormField>

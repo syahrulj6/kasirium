@@ -20,6 +20,7 @@ import { useDebounce } from "use-debounce";
 
 import { FormField, selectClassName } from "~/components/app/form-field";
 import { ProductThumb } from "~/components/app/product-thumb";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -516,7 +517,7 @@ export default function PosPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {hasShift
-              ? `Shift aktif · modal ${formatRupiah(Number(currentShift.data!.openingCash))}`
+              ? `Shift aktif · modal ${formatRupiah(currentShift.data!.openingCash)}`
               : "Belum ada shift terbuka"}
           </p>
         </div>
@@ -688,7 +689,7 @@ export default function PosPage() {
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold">
-                            {formatRupiah(Number(product.price))}
+                            {formatRupiah(product.price)}
                           </span>
                           {product.trackStock && stock && (
                             <Badge
@@ -773,7 +774,7 @@ export default function PosPage() {
                               {product.name}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {formatRupiah(Number(product.price))} × {qty} ={" "}
+                              {formatRupiah(product.price)} × {qty} ={" "}
                               {formatRupiah(
                                 Number(product.price) * Number(qty),
                               )}
@@ -869,15 +870,23 @@ export default function PosPage() {
                       </select>
                     </FormField>
                     <FormField label="Diskon" htmlFor="pos-discount-value">
-                      <Input
-                        id="pos-discount-value"
-                        type="number"
-                        min="0"
-                        value={discountValue}
-                        onChange={(event) =>
-                          applyDiscountInput(event.target.value)
-                        }
-                      />
+                      {discountType === "AMOUNT" ? (
+                        <RupiahInput
+                          id="pos-discount-value"
+                          value={discountValue}
+                          onValueChange={applyDiscountInput}
+                        />
+                      ) : (
+                        <Input
+                          id="pos-discount-value"
+                          type="number"
+                          min="0"
+                          value={discountValue}
+                          onChange={(event) =>
+                            applyDiscountInput(event.target.value)
+                          }
+                        />
+                      )}
                     </FormField>
                   </div>
                 )}
@@ -980,19 +989,17 @@ export default function PosPage() {
                                 }
                                 htmlFor={`pos-tender-amount-${index}`}
                               >
-                                <Input
+                                <RupiahInput
                                   id={`pos-tender-amount-${index}`}
-                                  type="number"
-                                  min="0"
                                   placeholder="0"
                                   value={tender.amount}
                                   className={cn(
                                     tender.amount === "" &&
                                       "border-destructive",
                                   )}
-                                  onChange={(event) =>
+                                  onValueChange={(value) =>
                                     updateTender(index, {
-                                      amount: event.target.value,
+                                      amount: value,
                                     })
                                   }
                                 />
@@ -1002,15 +1009,13 @@ export default function PosPage() {
                                   label="Uang diterima"
                                   htmlFor={`pos-tender-tendered-${index}`}
                                 >
-                                  <Input
+                                  <RupiahInput
                                     id={`pos-tender-tendered-${index}`}
-                                    type="number"
-                                    min="0"
                                     placeholder="Uang pas"
                                     value={tender.tenderedAmount}
-                                    onChange={(event) =>
+                                    onValueChange={(value) =>
                                       updateTender(index, {
-                                        tenderedAmount: event.target.value,
+                                        tenderedAmount: value,
                                       })
                                     }
                                   />
@@ -1127,15 +1132,13 @@ export default function PosPage() {
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal</span>
-                  <span className="tabular-nums">
-                    {formatRupiah(Number(subtotal))}
-                  </span>
+                  <span className="tabular-nums">{formatRupiah(subtotal)}</span>
                 </div>
                 {Number(discountTotal) > 0 && (
                   <div className="flex justify-between text-muted-foreground">
                     <span>Diskon</span>
                     <span className="tabular-nums">
-                      -{formatRupiah(Number(discountTotal))}
+                      -{formatRupiah(discountTotal)}
                     </span>
                   </div>
                 )}
@@ -1143,7 +1146,7 @@ export default function PosPage() {
                   <div className="flex justify-between text-muted-foreground">
                     <span>Pajak</span>
                     <span className="tabular-nums">
-                      {formatRupiah(Number(taxTotal))}
+                      {formatRupiah(taxTotal)}
                     </span>
                   </div>
                 )}
@@ -1232,7 +1235,7 @@ export default function PosPage() {
                         {item.productName} × {item.qty}
                       </span>
                       <span className="tabular-nums">
-                        {formatRupiah(Number(item.lineTotal))}
+                        {formatRupiah(item.lineTotal)}
                       </span>
                     </div>
                   ))}
@@ -1240,16 +1243,16 @@ export default function PosPage() {
                 <div className="space-y-1">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Total</span>
-                    <span>{formatRupiah(Number(receipt.total))}</span>
+                    <span>{formatRupiah(receipt.total)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>Dibayar</span>
-                    <span>{formatRupiah(Number(receipt.paidTotal))}</span>
+                    <span>{formatRupiah(receipt.paidTotal)}</span>
                   </div>
                   {Number(receipt.changeTotal) > 0 && (
                     <div className="flex justify-between font-medium">
                       <span>Kembalian</span>
-                      <span>{formatRupiah(Number(receipt.changeTotal))}</span>
+                      <span>{formatRupiah(receipt.changeTotal)}</span>
                     </div>
                   )}
                 </div>

@@ -102,7 +102,7 @@ export function QrisPaymentDialog({
         <DialogHeader>
           <DialogTitle>Pembayaran QRIS</DialogTitle>
           <DialogDescription>
-            Struk {receiptNo} · {formatRupiah(Number(total))}
+            Struk {receiptNo} · {formatRupiah(total)}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { DataTable } from "~/components/app/data-table";
 import { FormField, selectClassName } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { StatusBadge } from "~/components/app/status-badge";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
@@ -166,7 +167,7 @@ export default function ShiftsPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">Modal awal</p>
                   <p className="text-lg font-semibold tabular-nums">
-                    {formatRupiah(Number(shift.openingCash))}
+                    {formatRupiah(shift.openingCash)}
                   </p>
                 </div>
                 <div>
@@ -174,7 +175,7 @@ export default function ShiftsPage() {
                     Kas seharusnya
                   </p>
                   <p className="text-lg font-semibold tabular-nums">
-                    {formatRupiah(Number(shift.expectedCash ?? "0"))}
+                    {formatRupiah(shift.expectedCash ?? "0")}
                   </p>
                 </div>
                 <div>
@@ -342,7 +343,7 @@ export default function ShiftsPage() {
             className: "text-right",
             cell: (item) => (
               <span className="tabular-nums">
-                {formatRupiah(Number(item.openingCash))}
+                {formatRupiah(item.openingCash)}
               </span>
             ),
           },
@@ -353,7 +354,7 @@ export default function ShiftsPage() {
             cell: (item) =>
               item.expectedCash ? (
                 <span className="tabular-nums">
-                  {formatRupiah(Number(item.expectedCash))}
+                  {formatRupiah(item.expectedCash)}
                 </span>
               ) : (
                 "-"
@@ -366,7 +367,7 @@ export default function ShiftsPage() {
             cell: (item) =>
               item.actualCash ? (
                 <span className="tabular-nums">
-                  {formatRupiah(Number(item.actualCash))}
+                  {formatRupiah(item.actualCash)}
                 </span>
               ) : (
                 "-"
@@ -385,7 +386,7 @@ export default function ShiftsPage() {
                       : "font-medium text-destructive tabular-nums"
                   }
                 >
-                  {formatRupiah(Number(item.cashDifference))}
+                  {formatRupiah(item.cashDifference)}
                 </span>
               ) : (
                 "-"
@@ -420,12 +421,10 @@ export default function ShiftsPage() {
             }}
           >
             <FormField label="Modal awal" htmlFor="opening-cash">
-              <Input
+              <RupiahInput
                 id="opening-cash"
-                type="number"
-                min="0"
                 value={openingCash}
-                onChange={(event) => setOpeningCash(event.target.value)}
+                onValueChange={(value) => setOpeningCash(value)}
                 required
               />
             </FormField>
@@ -498,15 +497,13 @@ export default function ShiftsPage() {
                 </select>
               </FormField>
               <FormField label="Nominal" htmlFor="cash-amount">
-                <Input
+                <RupiahInput
                   id="cash-amount"
-                  type="number"
-                  min="0"
                   value={cashForm.amount}
-                  onChange={(event) =>
+                  onValueChange={(value) =>
                     setCashForm((f) => ({
                       ...f,
-                      amount: event.target.value,
+                      amount: value,
                     }))
                   }
                   required
@@ -553,7 +550,7 @@ export default function ShiftsPage() {
           <DialogHeader>
             <DialogTitle>Tutup Shift</DialogTitle>
             <DialogDescription>
-              Kas seharusnya {formatRupiah(Number(shift?.expectedCash ?? "0"))}.
+              Kas seharusnya {formatRupiah(shift?.expectedCash ?? "0")}.
               Masukkan kas aktual yang dihitung.
             </DialogDescription>
           </DialogHeader>
@@ -571,12 +568,10 @@ export default function ShiftsPage() {
             }}
           >
             <FormField label="Kas aktual" htmlFor="actual-cash">
-              <Input
+              <RupiahInput
                 id="actual-cash"
-                type="number"
-                min="0"
                 value={actualCash}
-                onChange={(event) => setActualCash(event.target.value)}
+                onValueChange={(value) => setActualCash(value)}
                 required
               />
             </FormField>

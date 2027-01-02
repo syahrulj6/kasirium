@@ -271,8 +271,8 @@ export default function ReportsPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Omzet bersih"
-          value={formatRupiah(Number(summary.data?.netRevenue ?? 0))}
-          hint={`Bruto ${formatRupiah(Number(summary.data?.grossTotal ?? 0))}`}
+          value={formatRupiah(summary.data?.netRevenue ?? 0)}
+          hint={`Bruto ${formatRupiah(summary.data?.grossTotal ?? 0)}`}
         />
         <StatCard
           label="Transaksi"
@@ -280,11 +280,11 @@ export default function ReportsPage() {
         />
         <StatCard
           label="Rata-rata transaksi"
-          value={formatRupiah(Number(summary.data?.averageTransaction ?? 0))}
+          value={formatRupiah(summary.data?.averageTransaction ?? 0)}
         />
         <StatCard
           label="Total refund"
-          value={formatRupiah(Number(summary.data?.refundTotal ?? 0))}
+          value={formatRupiah(summary.data?.refundTotal ?? 0)}
           hint={`${summary.data?.refundCount ?? 0} refund`}
         />
       </div>
@@ -304,24 +304,22 @@ export default function ReportsPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Laba kotor"
-              value={formatRupiah(Number(profit.data?.grossProfit ?? 0))}
+              value={formatRupiah(profit.data?.grossProfit ?? 0)}
               hint={`Margin ${profit.data?.marginPercent ?? "0"}%`}
             />
             <StatCard
               label="HPP (COGS)"
-              value={formatRupiah(Number(profit.data?.cogs ?? 0))}
-              hint={`Omzet bersih ${formatRupiah(Number(profit.data?.netRevenue ?? 0))}`}
+              value={formatRupiah(profit.data?.cogs ?? 0)}
+              hint={`Omzet bersih ${formatRupiah(profit.data?.netRevenue ?? 0)}`}
             />
             <StatCard
               label="Nilai persediaan"
-              value={formatRupiah(Number(stockValuation.data?.totalValue ?? 0))}
+              value={formatRupiah(stockValuation.data?.totalValue ?? 0)}
               hint={`${stockValuation.data?.totalItems ?? 0} baris stok`}
             />
             <StatCard
               label="Total piutang"
-              value={formatRupiah(
-                Number(debtAging.data?.totalOutstanding ?? 0),
-              )}
+              value={formatRupiah(debtAging.data?.totalOutstanding ?? 0)}
               hint={`${debtAging.data?.items.length ?? 0} piutang aktif`}
             />
           </div>
@@ -339,7 +337,7 @@ export default function ReportsPage() {
                         {bucket.label} hari
                       </p>
                       <p className="text-sm font-semibold tabular-nums">
-                        {formatRupiah(Number(bucket.total))}
+                        {formatRupiah(bucket.total)}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {bucket.count} piutang
@@ -378,7 +376,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="tabular-nums">
-                          {formatRupiah(Number(row.remainingAmount))}
+                          {formatRupiah(row.remainingAmount)}
                         </span>
                       ),
                     },
@@ -416,7 +414,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="font-medium tabular-nums">
-                          {formatRupiah(Number(row.value))}
+                          {formatRupiah(row.value)}
                         </span>
                       ),
                     },
@@ -445,7 +443,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="tabular-nums">
-                          {formatRupiah(Number(row.paymentTotal))}
+                          {formatRupiah(row.paymentTotal)}
                         </span>
                       ),
                     },
@@ -455,7 +453,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="tabular-nums">
-                          {formatRupiah(Number(row.refundTotal))}
+                          {formatRupiah(row.refundTotal)}
                         </span>
                       ),
                     },
@@ -465,7 +463,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="font-medium tabular-nums">
-                          {formatRupiah(Number(row.netTotal))}
+                          {formatRupiah(row.netTotal)}
                         </span>
                       ),
                     },
@@ -502,7 +500,7 @@ export default function ReportsPage() {
                       className: "text-right",
                       cell: (row) => (
                         <span className="font-medium tabular-nums">
-                          {formatRupiah(Number(row.total))}
+                          {formatRupiah(row.total)}
                         </span>
                       ),
                     },
@@ -548,7 +546,7 @@ export default function ReportsPage() {
                     className: "text-right",
                     cell: (row) => (
                       <span className="font-medium tabular-nums">
-                        {formatRupiah(Number(row.lineTotal))}
+                        {formatRupiah(row.lineTotal)}
                       </span>
                     ),
                   },

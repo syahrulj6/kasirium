@@ -8,6 +8,7 @@ import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { DataTable } from "~/components/app/data-table";
 import { FormField } from "~/components/app/form-field";
 import { PageHeader } from "~/components/app/page-header";
+import { RupiahInput } from "~/components/app/rupiah-input";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -137,7 +138,7 @@ export default function CustomersPage() {
             className: "text-right",
             cell: (customer) => (
               <span className="tabular-nums">
-                {formatRupiah(Number(customer.creditLimit))}
+                {formatRupiah(customer.creditLimit)}
               </span>
             ),
           },
@@ -226,13 +227,11 @@ export default function CustomersPage() {
               label="Batas kredit (0 = tanpa batas)"
               htmlFor="customer-limit"
             >
-              <Input
+              <RupiahInput
                 id="customer-limit"
-                type="number"
-                min="0"
                 value={form.creditLimit}
-                onChange={(event) =>
-                  setForm((f) => ({ ...f, creditLimit: event.target.value }))
+                onValueChange={(value) =>
+                  setForm((f) => ({ ...f, creditLimit: value }))
                 }
               />
             </FormField>

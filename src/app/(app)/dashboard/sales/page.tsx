@@ -198,7 +198,7 @@ export default function SalesPage() {
             className: "text-right",
             cell: (sale) => (
               <span className="font-medium tabular-nums">
-                {formatRupiah(Number(sale.total))}
+                {formatRupiah(sale.total)}
               </span>
             ),
           },
@@ -248,7 +248,7 @@ export default function SalesPage() {
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">Total</p>
                     <p className="text-lg font-semibold tabular-nums">
-                      {formatRupiah(Number(detail.total))}
+                      {formatRupiah(detail.total)}
                     </p>
                   </div>
                 </div>
@@ -262,17 +262,17 @@ export default function SalesPage() {
                       <div>
                         <p className="font-medium">{item.productName}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.qty} × {formatRupiah(Number(item.unitPrice))}
+                          {item.qty} × {formatRupiah(item.unitPrice)}
                           {item.discountTotal !== "0" &&
-                            ` · diskon ${formatRupiah(Number(item.discountTotal))}`}
+                            ` · diskon ${formatRupiah(item.discountTotal)}`}
                           {item.taxTotal !== "0" &&
-                            ` · pajak ${formatRupiah(Number(item.taxTotal))}`}
+                            ` · pajak ${formatRupiah(item.taxTotal)}`}
                           {item.refundedQty !== "0" &&
                             ` · refund ${item.refundedQty}`}
                         </p>
                       </div>
                       <p className="font-medium tabular-nums">
-                        {formatRupiah(Number(item.lineTotal))}
+                        {formatRupiah(item.lineTotal)}
                       </p>
                     </div>
                   ))}
@@ -289,9 +289,9 @@ export default function SalesPage() {
                         {payment.paymentMethodName} ({payment.direction})
                       </span>
                       <span className="tabular-nums">
-                        {formatRupiah(Number(payment.amount))}
+                        {formatRupiah(payment.amount)}
                         {payment.changeAmount !== "0" &&
-                          ` · kembali ${formatRupiah(Number(payment.changeAmount))}`}
+                          ` · kembali ${formatRupiah(payment.changeAmount)}`}
                       </span>
                     </div>
                   ))}
@@ -299,8 +299,7 @@ export default function SalesPage() {
 
                 {detail.debt && (
                   <div className="rounded-lg border border-warning/50 bg-warning p-3 text-warning-foreground">
-                    Sisa piutang{" "}
-                    {formatRupiah(Number(detail.debt.remainingAmount))} ·{" "}
+                    Sisa piutang {formatRupiah(detail.debt.remainingAmount)} ·{" "}
                     {detail.debt.status}
                   </div>
                 )}
@@ -317,7 +316,7 @@ export default function SalesPage() {
                           {refund.refundNo} · {refund.type}
                         </span>
                         <span className="font-medium tabular-nums">
-                          {formatRupiah(Number(refund.total))}
+                          {formatRupiah(refund.total)}
                         </span>
                       </div>
                     ))}

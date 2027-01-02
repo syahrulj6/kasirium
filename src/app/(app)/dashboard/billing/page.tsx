@@ -303,7 +303,7 @@ export default function BillingPage() {
             const price =
               plan.code === "FREE"
                 ? "Gratis"
-                : `${formatRupiah(Number(plan.priceMonthly))}/bulan`;
+                : `${formatRupiah(plan.priceMonthly)}/bulan`;
             return (
               <Card
                 key={plan.id}
@@ -397,7 +397,7 @@ export default function BillingPage() {
                 className: "text-right",
                 cell: (invoice) => (
                   <span className="font-medium tabular-nums">
-                    {formatRupiah(Number(invoice.total))}
+                    {formatRupiah(invoice.total)}
                   </span>
                 ),
               },
@@ -540,13 +540,11 @@ export default function BillingPage() {
                     }
                   >
                     <option value="MONTHLY">
-                      Bulanan —{" "}
-                      {formatRupiah(Number(selectedPlan.priceMonthly))}
+                      Bulanan — {formatRupiah(selectedPlan.priceMonthly)}
                     </option>
                     {selectedPlan.priceYearly && (
                       <option value="YEARLY">
-                        Tahunan —{" "}
-                        {formatRupiah(Number(selectedPlan.priceYearly))}
+                        Tahunan — {formatRupiah(selectedPlan.priceYearly)}
                       </option>
                     )}
                   </select>
@@ -586,7 +584,7 @@ export default function BillingPage() {
                 <p>
                   <span className="text-muted-foreground">Total: </span>
                   <span className="font-semibold">
-                    {formatRupiah(Number(invoiceResult.total))}
+                    {formatRupiah(invoiceResult.total)}
                   </span>
                 </p>
                 {invoiceResult.instructions.bankName && (
@@ -652,7 +650,7 @@ export default function BillingPage() {
                   Submit Pembayaran {payTarget.invoiceNo}
                 </DialogTitle>
                 <DialogDescription>
-                  Total {formatRupiah(Number(payTarget.total))}
+                  Total {formatRupiah(payTarget.total)}
                 </DialogDescription>
               </DialogHeader>
               <form

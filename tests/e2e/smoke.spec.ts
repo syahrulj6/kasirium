@@ -66,6 +66,11 @@ test("sidebar navigation and POS layout work for seeded admin", async ({
   await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Import CSV" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Tambah Produk" }).click();
+  await page.getByLabel("Harga jual").fill("25000");
+  await expect(page.getByLabel("Harga jual")).toHaveValue("25.000");
+  await page.getByRole("button", { name: "Batal" }).click();
+
   await page.goto("/dashboard/outlets");
   await page.getByRole("link", { name: "Buka POS" }).first().click();
   await page.waitForURL("**/pos/**");

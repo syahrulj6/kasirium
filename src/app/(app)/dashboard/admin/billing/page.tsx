@@ -159,7 +159,7 @@ export default function AdminBillingPage() {
                 className: "text-right",
                 cell: (payment) => (
                   <span className="font-medium tabular-nums">
-                    {formatRupiah(Number(payment.amount))}
+                    {formatRupiah(payment.amount)}
                   </span>
                 ),
               },

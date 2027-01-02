@@ -8,6 +8,7 @@ import {
   Store,
 } from "lucide-react";
 
+import { formatRupiah } from "~/lib/format";
 import { Button } from "~/components/ui/button";
 import {
   Card,
@@ -53,7 +54,7 @@ const features = [
 const plans = [
   {
     name: "Starter",
-    price: "Rp 0",
+    price: formatRupiah(0),
     period: "/bulan",
     points: ["1 outlet", "2 member", "100 transaksi/bulan", "Laporan dasar"],
     cta: "Mulai Gratis",
@@ -61,7 +62,7 @@ const plans = [
   },
   {
     name: "Growth",
-    price: "Rp 99.000",
+    price: formatRupiah(99000),
     period: "/bulan",
     points: [
       "3 outlet",
@@ -74,7 +75,7 @@ const plans = [
   },
   {
     name: "Pro",
-    price: "Rp 249.000",
+    price: formatRupiah(249000),
     period: "/bulan",
     points: [
       "Semua fitur Growth",
